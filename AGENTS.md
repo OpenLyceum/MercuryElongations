@@ -46,7 +46,7 @@ Both screens have live summaries, localized accessible names, explicit PDOM orde
 
 ## Compliance carve-outs
 
-None — the sim follows [Baton/CONVENTIONS.md](https://github.com/OpenLyceum/Baton/blob/main/CONVENTIONS.md) and matches the template-owned files (`Baton/scripts/check-template-drift.sh`).
+- `skill:keyboard-help-sections`: `OrbitsScreen` has no sliders; `LocalDateTimeControl` builds `NumberControl` with `COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS`, which omits the slider from the layout and leaves only decrement/increment buttons.
 
 ## Testing
 
