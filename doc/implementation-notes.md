@@ -2,7 +2,31 @@
 
 ## Shared-screen architecture
 
-`main.ts` creates one `MercurySystemModel` and passes it into both `PlanetariumScreen` and `OrbitsScreen`. Each SceneryStack screen still owns its conventional model/view pair, but the wrappers reference the same session. Only the active screen is stepped, preventing double advancement while preserving time across navigation.
+```text
+src/
+  main.ts, brand.ts, splash.ts, assert.ts, init.ts
+  MercuryElongationsColors.ts, MercuryElongationsConstants.ts, MercuryElongationsNamespace.ts
+  i18n/StringManager.ts, strings_{en,es,fr}.json
+  preferences/
+    MercuryElongationsPreferencesModel.ts, MercuryElongationsPreferencesNode.ts
+    mercuryElongationsQueryParameters.ts
+  common/
+    TimeModel.ts, MercuryElongations{AccordionBox,ButtonOptions,ControlOptions,HotkeyData,Panel,ScreenIcons}.ts
+    astronomy/   dateTime.ts, mercuryEphemeris.ts, mercuryEvents.ts
+    model/       MercurySystemModel.ts, LocationPreset.ts
+    view/        LocalDateTimeControl.ts, TimeControlPanel.ts, ObserverLocationPanel.ts,
+                 ObserverLocationNode.ts, EarthShoreData.ts, observerLocationName.ts
+  planetarium/   PlanetariumScreen.ts, model/ (PlanetariumModel.ts, BrightStarCatalog.ts),
+                 view/ (PlanetariumScreenView.ts, MercurySkyNode.ts, SkyViewControlPanel.ts, …)
+  orbits/        OrbitsScreen.ts, model/ (OrbitsModel.ts),
+                 view/ (OrbitsScreenView.ts, MercuryOrbitNode.ts, OrbitEventsPanel.ts, …)
+```
+
+`src/main.ts` creates one `MercurySystemModel` and passes it into both `PlanetariumScreen` (`src/planetarium/`) and `OrbitsScreen` (`src/orbits/`). Each SceneryStack screen still owns its conventional model/view pair, but the wrappers reference the same session. Only the active screen is stepped, preventing double advancement while preserving time across navigation.
+
+- **Constants.** Physical/ephemeris constants and hoisted per-file `*_SETTINGS` tables live together in `src/MercuryElongationsConstants.ts`.
+- **Clock.** `MercurySystemModel` composes the template-owned `TimeModel` (`src/common/TimeModel.ts`, options API).
+- **Preferences & query parameters.** `src/preferences/MercuryElongationsPreferencesModel.ts` and `MercuryElongationsPreferencesNode.ts` wire the Preferences → Simulation tab as a titled `VBox` backed by the `preferences` i18n group (using `controlSurfaceTextColorProperty` for the always-light Preferences dialog). Startup query parameters (`?date=`, `?lat=`, `?lon=`) live in `src/preferences/mercuryElongationsQueryParameters.ts`.
 
 ## View performance
 
@@ -35,6 +59,31 @@ Projector mode changes every semantic color through `ProfileColorProperty`. Scre
 
 `MercurySystemModel`, `PlanetariumModel`, `OrbitsModel` and both screen views are created once and
 live as long as the sim, so their links and derived Properties are never unlinked and they have no
-`dispose()`; `tests/memory-leak.test.ts` covers `TimeModel`, the one class that has one. Nothing
-created per event or per frame may hold a link: the Orbits event announcement fills its pattern
-with `StringUtils.fillIn` rather than creating a `PatternStringProperty` each time.
+`dispose()`. `tests/memory-leak.test.ts` checks `TimeModel` (the one class with `dispose()`) via
+`describeDisposalLeaks` (`idempotentDispose: true`), and checks `MercurySystemModel`, `OrbitsModel`,
+and `PlanetariumModel` via create/drop + `forceGC` — including dropping each screen model while a
+shared `MercurySystemModel` stays alive so screen models cannot be pinned by the shared system's
+Properties. Nothing created per event or per frame may hold a link: the Orbits event announcement
+fills its pattern with `StringUtils.fillIn` rather than creating a `PatternStringProperty` each time.
+
+## Testing
+
+Requires Node >= 26 (`engines.node` / `devEngines.runtime`); TypeScript tooling scripts run
+natively with `node` instead of `tsx`.
+
+- `npm test` (Vitest):
+  - `tests/TimeModel.test.ts`
+  - `tests/common/astronomy/dateTime.test.ts`
+  - `tests/common/astronomy/mercuryEphemeris.test.ts`
+  - `tests/common/astronomy/mercuryEvents.test.ts`
+  - `tests/common/model/MercurySystemModel.test.ts`
+  - `tests/memory-leak.test.ts` — WeakRef/GC regression suite (`TimeModel`, `MercurySystemModel`,
+    `OrbitsModel`, `PlanetariumModel`)
+- `npm run test:soak` — headless (`tests/soak/headless.soak.ts` via `npm run test:soak:headless`)
+  and browser Reset-All (`tests/soak/browser.spec.ts` via `npm run test:soak:browser`) memory soaks
+- `npm run test:fuzz` (`test:fuzz:quick`, `test:fuzz:long`) — Playwright fuzz smoke
+  (`tests/fuzz/fuzz.spec.ts`)
+- `npm run test:architecture` — Node test runner specs (`tests/architecture.node-test.ts`,
+  `tests/biome-plugins.node-test.ts`)
+
+CI gate: `npm run lint && npm run check && npm run check:architecture && npm run check:unused && npm run build && npm test`.
