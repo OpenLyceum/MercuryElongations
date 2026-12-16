@@ -122,7 +122,6 @@
       },
       "keyboardHelp": {
         "skyView": "Vue du ciel",
-        "lookAround": "Regarder autour",
         "zoomIn": "Zoom avant",
         "zoomOut": "Zoom arrière"
       },
