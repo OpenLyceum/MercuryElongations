@@ -46,7 +46,7 @@ Both screens have live summaries, localized accessible names, explicit PDOM orde
 
 ## Compliance carve-outs
 
-- `skill:keyboard-help-sections`: `OrbitsScreen` has no sliders; `LocalDateTimeControl` builds `NumberControl` with `COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS`, which omits the slider from the layout and leaves only decrement/increment buttons.
+None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
 
 ## Testing
 
