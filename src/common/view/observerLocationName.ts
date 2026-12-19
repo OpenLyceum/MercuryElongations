@@ -6,7 +6,7 @@ import type { MercurySystemModel } from "../model/MercurySystemModel.js";
 
 /** Localized name of each location preset. */
 export const locationPresetNameProperty = (preset: LocationPreset): TReadOnlyProperty<string> => {
-  const locations = StringManager.getInstance().getLocations();
+  const locations = StringManager.getInstance().getLocationStrings();
   return {
     berea: locations.bereaStringProperty,
     greenwich: locations.greenwichStringProperty,
@@ -24,8 +24,8 @@ export const createObserverCoordinatesProperty = (
   longitudeProperty: NumberProperty,
 ): TReadOnlyProperty<string> => {
   const strings = StringManager.getInstance();
-  const labels = strings.getLabels();
-  return new PatternStringProperty(strings.getPatterns().coordinatesStringProperty, {
+  const labels = strings.getLabelStrings();
+  return new PatternStringProperty(strings.getPatternStrings().coordinatesStringProperty, {
     latitude: new DerivedProperty([latitudeProperty], (latitude) => StringUtils.toFixedLTR(Math.abs(latitude), 2)),
     longitude: new DerivedProperty([longitudeProperty], (longitude) => StringUtils.toFixedLTR(Math.abs(longitude), 2)),
     northSouth: new DerivedProperty(
@@ -43,7 +43,7 @@ export const createObserverCoordinatesProperty = (
 export const createObserverLocationNameProperty = (model: MercurySystemModel): TReadOnlyProperty<string> => {
   const strings = StringManager.getInstance();
   const coordinatesProperty = createObserverCoordinatesProperty(model.latitudeProperty, model.longitudeProperty);
-  const locations = strings.getLocations();
+  const locations = strings.getLocationStrings();
   return new DerivedProperty(
     [
       model.locationPresetProperty,

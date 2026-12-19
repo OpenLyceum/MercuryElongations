@@ -23,7 +23,7 @@ import type { OrbitsModel } from "../model/OrbitsModel.js";
 
 /** Localized name of each event kind. */
 export const mercuryEventNameProperty = (kind: MercuryEventKind): TReadOnlyProperty<string> => {
-  const events = StringManager.getInstance().getEvents();
+  const events = StringManager.getInstance().getEventStrings();
   return {
     inferiorConjunction: events.inferiorConjunctionStringProperty,
     superiorConjunction: events.superiorConjunctionStringProperty,
@@ -34,7 +34,7 @@ export const mercuryEventNameProperty = (kind: MercuryEventKind): TReadOnlyPrope
 
 /** Every event-name string, as dependencies for Properties that look names up by kind. */
 export const allMercuryEventNameProperties = () => {
-  const events = StringManager.getInstance().getEvents();
+  const events = StringManager.getInstance().getEventStrings();
   return [
     events.inferiorConjunctionStringProperty,
     events.superiorConjunctionStringProperty,
@@ -46,8 +46,8 @@ export const allMercuryEventNameProperties = () => {
 export class OrbitEventsPanel extends MercuryElongationsPanel {
   public constructor(model: OrbitsModel, currentEventNameProperty: TReadOnlyProperty<string | null>, width: number) {
     const strings = StringManager.getInstance();
-    const labels = strings.getLabels();
-    const patterns = strings.getPatterns();
+    const labels = strings.getLabelStrings();
+    const patterns = strings.getPatternStrings();
     const system = model.system;
     const font = new PhetFont(CONTROL_FONT_SIZE);
     const contentWidth = width - 24;
@@ -97,7 +97,7 @@ export class OrbitEventsPanel extends MercuryElongationsPanel {
 
     const elongationCheckbox = new Checkbox(
       model.showElongationProperty,
-      new Text(strings.getControls().showElongationStringProperty, {
+      new Text(strings.getControlStrings().showElongationStringProperty, {
         font,
         fill: MercuryElongationsColors.textColorProperty,
         maxWidth: contentWidth - ORBIT_EVENTS_PANEL_SETTINGS.ELONGATION_CHECKBOX_MAX_WIDTH_OFFSET,

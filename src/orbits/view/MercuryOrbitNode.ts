@@ -33,7 +33,7 @@ export class MercuryOrbitNode extends Node {
   ) {
     super({ clipArea: Shape.rect(0, 0, width, height) });
     const model = orbitsModel.system;
-    const labels = StringManager.getInstance().getLabels();
+    const labels = StringManager.getInstance().getLabelStrings();
     // The Sun sits right of center, leaving a clear strip on the left for the events panel.
     const center = {
       x: width - ORBIT_SCALE_PX_PER_AU - MERCURY_ORBIT_NODE_SETTINGS.CENTER_X_OFFSET,

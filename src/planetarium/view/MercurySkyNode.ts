@@ -141,7 +141,7 @@ export class MercurySkyNode extends Node {
   public constructor(model: PlanetariumModel, width: number, height: number) {
     super({ clipArea: Shape.rect(0, 0, width, height) });
     const system = model.system;
-    const labels = StringManager.getInstance().getLabels();
+    const labels = StringManager.getInstance().getLabelStrings();
 
     const background = new Rectangle(0, 0, width, height);
     const groundPath = new Path(null, { opacity: MERCURY_SKY_NODE_SETTINGS.GROUND_PATH_OPACITY });
@@ -265,7 +265,7 @@ export class MercurySkyNode extends Node {
     this.addChild(sunAltitudeLabel);
     this.addChild(mercuryAltitudeLabel);
 
-    const hint = new Text(StringManager.getInstance().getControls().skyHintStringProperty, {
+    const hint = new Text(StringManager.getInstance().getControlStrings().skyHintStringProperty, {
       font: new PhetFont(MERCURY_SKY_NODE_SETTINGS.HINT_FONT_SIZE),
       fill: MercuryElongationsColors.textColorProperty,
       opacity: MERCURY_SKY_NODE_SETTINGS.HINT_OPACITY,

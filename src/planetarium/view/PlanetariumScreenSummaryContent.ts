@@ -11,8 +11,8 @@ export class PlanetariumScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: PlanetariumModel) {
     const strings = StringManager.getInstance();
     const a11y = strings.getPlanetariumA11yStrings();
-    const labels = strings.getLabels();
-    const patterns = strings.getPatterns();
+    const labels = strings.getLabelStrings();
+    const patterns = strings.getPatternStrings();
     const directionProperty = new DerivedProperty(
       [model.system.snapshotProperty, labels.eastStringProperty, labels.westStringProperty],
       (snapshot, east, west) => (snapshot.direction === "east" ? east : west),

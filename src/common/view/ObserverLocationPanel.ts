@@ -35,8 +35,8 @@ const PRESETS: readonly LocationPreset[] = [
 export class ObserverLocationPanel extends MercuryElongationsAccordionBox {
   public constructor(model: MercurySystemModel, listParent: Node, width: number) {
     const strings = StringManager.getInstance();
-    const controls = strings.getControls();
-    const labels = strings.getLabels();
+    const controls = strings.getControlStrings();
+    const labels = strings.getLabelStrings();
     const a11y = strings.getCommonA11yStrings().controls;
     const font = new PhetFont(CONTROL_FONT_SIZE);
 

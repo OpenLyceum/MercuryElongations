@@ -54,9 +54,9 @@ const formatMagnitude = (value: number): string => {
 export class TimeControlPanel extends MercuryElongationsPanel {
   public constructor(model: MercurySystemModel) {
     const strings = StringManager.getInstance();
-    const labels = strings.getLabels();
-    const controls = strings.getControls();
-    const patterns = strings.getPatterns();
+    const labels = strings.getLabelStrings();
+    const controls = strings.getControlStrings();
+    const patterns = strings.getPatternStrings();
     const a11y = strings.getCommonA11yStrings().controls;
     const font = new PhetFont(CONTROL_FONT_SIZE);
     const textOptions = {
