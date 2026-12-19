@@ -21,7 +21,7 @@ import type { PlanetariumModel, SkyViewMode } from "../model/PlanetariumModel.js
 export class SkyViewControlPanel extends MercuryElongationsAccordionBox {
   public constructor(model: PlanetariumModel) {
     const strings = StringManager.getInstance();
-    const controls = strings.getControls();
+    const controls = strings.getControlStrings();
     const a11y = strings.getPlanetariumA11yStrings().controls;
     const font = new PhetFont(SKY_VIEW_CONTROL_PANEL_SETTINGS.FONT_SIZE);
     const panelText = (
@@ -87,7 +87,7 @@ export class SkyViewControlPanel extends MercuryElongationsAccordionBox {
         ),
         new Text(
           new PatternStringProperty(
-            strings.getPatterns().fieldOfViewStringProperty,
+            strings.getPatternStrings().fieldOfViewStringProperty,
             { angle: fieldOfViewProperty },
             { decimalPlaces: 0 },
           ),
@@ -142,7 +142,7 @@ export class SkyViewControlPanel extends MercuryElongationsAccordionBox {
         ],
       }),
       {
-        titleProperty: strings.getLabels().viewStringProperty,
+        titleProperty: strings.getLabelStrings().viewStringProperty,
         accessibleName: a11y.viewPanelStringProperty,
         titleMaxWidth: 200,
       },

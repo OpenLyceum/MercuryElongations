@@ -22,7 +22,7 @@ import type { MercurySystemModel } from "../model/MercurySystemModel.js";
  */
 export class LocalDateTimeControl extends GridBox {
   public constructor(model: MercurySystemModel) {
-    const controls = StringManager.getInstance().getControls();
+    const controls = StringManager.getInstance().getControlStrings();
     const a11y = StringManager.getInstance().getCommonA11yStrings().controls;
     const localParts = () => civilTimeToLocalParts(model.civilTimeMsProperty.value, model.longitudeProperty.value);
     const initial = localParts();

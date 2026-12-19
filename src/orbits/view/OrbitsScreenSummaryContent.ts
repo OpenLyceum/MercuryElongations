@@ -10,8 +10,8 @@ export class OrbitsScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: OrbitsModel) {
     const strings = StringManager.getInstance();
     const a11y = strings.getOrbitsA11yStrings();
-    const labels = strings.getLabels();
-    const patterns = strings.getPatterns();
+    const labels = strings.getLabelStrings();
+    const patterns = strings.getPatternStrings();
     const directionProperty = new DerivedProperty(
       [model.system.snapshotProperty, labels.eastStringProperty, labels.westStringProperty],
       (snapshot, east, west) => (snapshot.direction === "east" ? east : west),
