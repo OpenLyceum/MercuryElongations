@@ -1,6 +1,34 @@
-# Model and astronomy
+# Mercury Elongations — Model
 
-`MercurySystemModel` is the single mutable session shared by both screens. It owns UTC milliseconds, play/pause state, a signed days-per-second rate, the observer's latitude/longitude (with a named-preset Property), a derived `MercurySnapshot`, and a derived event context (previous/next conjunction or greatest elongation). Screen models are thin `TModel` adapters that forward `step(dt)` and `reset()` and add per-screen view state: the planetarium camera (look direction, field of view) and atmosphere/cardinal toggles, and the orbit screen's elongation-angle toggle.
+Elongation measures the separation of Mercury and the Sun in the sky.
+The [implementation notes](implementation-notes.md) explain the shared clock and event searches.
+
+## Overview
+
+**Planetarium** follows the Sun or Mercury, or holds a fixed horizon direction
+after a drag. It opens centered on the Sun with a 72° horizontal field (10°–150°),
+cardinals visible and atmosphere off. **Orbits** looks down on the ecliptic.
+Students can jump to greatest elongation and switch screens at the same instant
+to compare the sight lines with the apparent sky.
+
+## Three angles at the same instant
+
+| Display | What the angle measures |
+|---|---|
+| Time panel on either screen | Three-dimensional geocentric elongation from Astronomy Engine. Moving the observer leaves this value unchanged. |
+| Planetarium arc | Separation of two apparent directions at the observing site. The curve follows the minor great circle in a stereographic view. |
+| Orbits arc (initially visible) | Angle at Earth between the projected Earth–Sun and Earth–Mercury vectors. Both orbits use the same distance scale in AU. |
+
+For the sky arc, with apparent altitudes *h* and azimuths *A*, the separation θ satisfies
+
+```
+cos θ = sin h₁ sin h₂ + cos h₁ cos h₂ cos(A₁ − A₂).
+```
+
+The Sun and Mercury use topocentric equatorial positions of date with aberration
+and normal atmospheric refraction. Switching the atmosphere artwork off still
+leaves refraction in those directions. Catalog stars rotate from J2000 to the true
+equator of date and then into the local sky using local sidereal time.
 
 ## Historical clock
 
@@ -10,25 +38,34 @@ The user edits local mean solar time (LMT) at the observer's longitude (Berea by
 LMT = UTC + longitude / 15 hours
 ```
 
-At Berea's 84.2963° W the offset is about −5 h 37 min. The opening local time, 1600-01-01 12:00 LMT, therefore maps to about 17:37 UTC. The calendar is proleptic Gregorian and the supported UTC year range is 1500–2500 (`CIVIL_TIME_MS_RANGE`), while the local-year spinner allows 1499–2501 (`LOCAL_YEAR_RANGE`) so longitudes near ±180° can cross a UTC year boundary. Changing the observer keeps the UTC instant and re-labels it in the new local time.
+At Berea (37.5687° N, 84.2963° W) the offset is about −5 h 37 min. The opening local time, 1600-01-01 12:00 LMT, therefore maps to about 17:37 UTC. The calendar is proleptic Gregorian and the supported UTC year range is 1500–2500, while the local-year spinner allows 1499–2501 so longitudes near ±180° can cross a UTC year boundary. Changing the observer keeps the UTC instant and re-labels it in the new local time.
 
-## Ephemeris snapshot
 
-For each time change, Astronomy Engine supplies:
-
-- topocentric, of-date equatorial positions for the Sun and Mercury;
-- refracted altitude and azimuth for the current observer, plus local sidereal time for placing the star catalog (whose J2000 coordinates are precessed to the true equator of date via `createCatalogToDateTransform`);
-- three-dimensional geocentric elongation and morning/evening visibility;
-- heliocentric Earth and Mercury vectors rotated into ecliptic coordinates.
-
-The control-panel elongation readout (`TimeControlPanel`) always displays Astronomy Engine's three-dimensional geocentric `Elongation.elongation`, not the longitude-only `ecliptic_separation`.
+Playback starts paused at a selected rate of one day per second. The available
+rates in either direction are 1 or 6 hours and 1, 3, 10 or 30 days per second.
+The solar-day step advances 86,400 seconds. The sidereal step divides that by
+1.00273790935, bringing the stars back to nearly the same directions.
 
 ## Events
 
-`mercuryEvents.ts` finds greatest elongations with `SearchMaxElongation` and inferior / superior conjunctions with `SearchRelativeLongitude(Mercury, 0 | 180)`. `MercuryEventTimeline` caches the events within ±150 days of the clock and refills only near the edge of that window, so animation frames do a lookup rather than a search.
+A greatest eastern elongation (evening) is followed by inferior conjunction,
+greatest western elongation (morning) and superior conjunction. Conjunctions
+use Mercury's heliocentric longitude relative to Earth (0° and 180° respectively).
+Mercury can lie above or below the ecliptic, so the geocentric separation at
+conjunction can be nonzero. The event name remains visible around each event
+for longer intervals of simulated time at high playback speeds.
 
-## Rendering geometry
+## Simplifications and assumptions
 
-The planetarium converts altitude/azimuth into local horizon unit vectors. It centers on the Sun, on Mercury, or on a fixed direction the learner sets by dragging, and uses a stereographic projection whose field of view the learner zooms. The pink curve is sampled by spherical interpolation, so it follows the true minor great-circle arc, and its on-sky label displays `apparentAngularSeparationDeg` (the topocentric refracted separation matching the drawn arc).
+- The observer is at sea level. Local mean time omits civil zones and daylight saving.
+  The morning/evening classification does not guarantee visibility above the local horizon.
+- Body symbols are enlarged. The orbit projection discards ecliptic height.
+  The sampled curves are guides, while current positions come from the ephemeris.
 
-The orbit screen projects heliocentric ecliptic `x/y` coordinates onto the canvas. Its pink arc is drawn at Earth between the instantaneous projected lines of sight to the Sun and Mercury, and its arc label displays that 2-D projected ecliptic-plane angle (matching the drawn arc), while the side panel readout shows the full 3-D geocentric elongation.
+## References
+
+- [Astronomy Engine](https://github.com/cosinekitty/astronomy) (locked to 2.1.19)
+  computes positions and events for the chosen date.
+- The bundled NAAP skyMap028 catalog shared with Zenith contains 4,103 stars
+  through magnitude 5.8. The location map uses Natural Earth 1:110 million
+  land polygons from RotatingSky. See [data maintenance](implementation-notes.md#data-maintenance).

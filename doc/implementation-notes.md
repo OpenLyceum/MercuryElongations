@@ -1,89 +1,64 @@
-# Implementation notes
+# Mercury Elongations — Implementation Notes
 
-## Shared-screen architecture
+See the [model](model.md) for the three different elongation measurements.
 
-```text
-src/
-  main.ts, brand.ts, splash.ts, assert.ts, init.ts
-  MercuryElongationsColors.ts, MercuryElongationsConstants.ts, MercuryElongationsNamespace.ts
-  i18n/StringManager.ts, strings_{en,es,fr}.json
-  preferences/
-    MercuryElongationsPreferencesModel.ts, MercuryElongationsPreferencesNode.ts
-    mercuryElongationsQueryParameters.ts
-  common/
-    TimeModel.ts, MercuryElongations{AccordionBox,ButtonOptions,ControlOptions,HotkeyData,Panel,ScreenIcons}.ts
-    astronomy/   dateTime.ts, mercuryEphemeris.ts, mercuryEvents.ts
-    model/       MercurySystemModel.ts, LocationPreset.ts
-    view/        LocalDateTimeControl.ts, TimeControlPanel.ts, ObserverLocationPanel.ts,
-                 ObserverLocationNode.ts, EarthShoreData.ts, observerLocationName.ts
-  planetarium/   PlanetariumScreen.ts, model/ (PlanetariumModel.ts, BrightStarCatalog.ts),
-                 view/ (PlanetariumScreenView.ts, MercurySkyNode.ts, SkyViewControlPanel.ts, …)
-  orbits/        OrbitsScreen.ts, model/ (OrbitsModel.ts),
-                 view/ (OrbitsScreenView.ts, MercuryOrbitNode.ts, OrbitEventsPanel.ts, …)
-```
+## Architecture
 
 `src/main.ts` creates one `MercurySystemModel` and passes it into both `PlanetariumScreen` (`src/planetarium/`) and `OrbitsScreen` (`src/orbits/`). Each SceneryStack screen still owns its conventional model/view pair, but the wrappers reference the same session. Only the active screen is stepped, preventing double advancement while preserving time across navigation.
 
-- **Constants.** Physical/ephemeris constants and hoisted per-file `*_SETTINGS` tables live together in `src/MercuryElongationsConstants.ts`.
-- **Clock.** `MercurySystemModel` composes the template-owned `TimeModel` (`src/common/TimeModel.ts`, options API).
-- **Preferences & query parameters.** `src/preferences/MercuryElongationsPreferencesModel.ts` and `MercuryElongationsPreferencesNode.ts` wire the Preferences → Simulation tab as a titled `VBox` backed by the `preferences` i18n group (using `controlSurfaceTextColorProperty` for the always-light Preferences dialog). Startup query parameters (`?date=`, `?lat=`, `?lon=`) live in `src/preferences/mercuryElongationsQueryParameters.ts`.
+The shared model owns playback, UTC milliseconds and observer coordinates.
+`PlanetariumModel` owns camera and sky options. `OrbitsModel` owns the angle
+toggle. Reset on either screen resets the shared session and that screen's
+options. The initial `date`, `lat` and `lon` query values therefore also apply on
+reset. Use a UTC timestamp with Z for reproducible `Date.parse` input.
+The latitude and longitude bounds are ±90° and ±180° respectively. Overriding
+longitude alone preserves the original opening UTC instant.
 
-## View performance
+## Key design decisions
 
-The instantaneous ephemeris is a `DerivedProperty` of civil time. Sky and body graphics update from that snapshot. Orbit curves require many ephemeris samples, so `MercuryOrbitNode` caches the last sampled UTC year and rebuilds the curves only when that year changes.
+- `snapshotProperty` depends on both location and time. The preset guard prevents
+  a partial coordinate update from writing “custom” back during a preset change.
+  Local edits in `dateTime.ts` clip the day to the month and subtract the
+  longitude offset before constraining UTC. Playback pauses at either bound.
+- `mercuryEphemeris.ts` builds the snapshot. Keep `TimeControlPanel` on
+  `elongationDeg`, the sky label on `apparentAngularSeparationDeg` and the
+  orbit label on the absolute wrapped difference of the two projected bearings.
+- `MercuryOrbitNode` uses Astronomy Engine body identifiers and caches curves
+  by UTC year. Each rebuild takes 180 intervals (181 points) centered on the
+  triggering instant over 365.256 days for Earth and 87.969 for Mercury.
+  Never use these paths to interpolate the moving markers.
 
-- Planetarium grid paths are rebuilt from lightweight horizon vectors.
-- Orbit paths use 180 samples for each planet.
-- The sky field of view is zoomable between 10° and 150° (default 72°).
-- With the atmosphere on, the ground region is a fitted circle (the stereographic image of the horizon) and stars fade with the Sun's altitude; star paths are skipped entirely in full daylight.
-- Conjunction / greatest-elongation searches are cached in a ±150-day window (`MercuryEventTimeline`).
-- Scenery paths and body nodes are reused rather than replaced each frame.
+## Event timing
 
-## Controls
+`MercuryEventTimeline` in `mercuryEvents.ts` sorts `SearchMaxElongation` and
+`SearchRelativeLongitude` results within ±150 days. It refreshes within 60 days
+of either edge. Only the clock affects the event pair. An exact hit counts
+as previous. The comparison checks timestamps so normal frames need no
+new announcement.
 
-`LocalDateTimeControl` exposes year, month, day, and hour spinners in local mean solar time (editing keeps the current minute). Manual edits, solar- and sidereal-day steps, and greatest-elongation jumps pause playback. The rate ladder runs 1 h/s to 30 d/s in each direction with no zero, stepped by rewind/fast-forward buttons around play/pause (after Zenith). Reset All returns to the historical default, Berea, and pauses.
+`MercurySystemModel` searches independently for the jump buttons. Next starts
+one minute ahead. Previous walks forward from 200 days back. Both pause.
+`OrbitsScreenView` highlights the nearest event within max(1.5, 0.75 × |rate|)
+days, with rate in days per second. This tolerance is only for display.
 
-- Month and year changes update the allowed day range.
-- The public `date` query parameter accepts ISO-8601 UTC dates from 1500 through 2500; `lat` / `lon` set the observer.
-- The observer location panel (planetarium only, collapsed by default) has a preset combo box, a world map with a draggable pin (arrow keys nudge it 5° when focused), and latitude/longitude sliders; the time panel title names the site on both screens.
-- Greatest-elongation buttons use Astronomy Engine's event search.
-- Both control panels bind to the same Properties and therefore stay synchronized.
+## Data maintenance
 
-## Visual scale
+Refresh the star arrays from Zenith's `BrightStarCatalog.ts` and check the
+separately stored count in `MercuryElongationsConstants.ts`. For the map,
+regenerate the high-resolution polygons in RotatingSky with `npm run earth-shore`
+and adapt the exports to `src/common/view/EarthShoreData.ts`.
 
-Celestial body discs are intentionally exaggerated. The orbit view uses one shared AU-to-pixel scale for both planets. In Sun or Mercury view mode the camera follows that body, so both stay in view even below the horizon; dragging switches to a fixed look direction. Altitude readouts state the horizon status explicitly.
+## Accessibility
 
-Projector mode changes every semantic color through `ProfileColorProperty`. Screen-selector icons are assembled from the same profile colors, so they remain legible in both themes.
-
-## Object lifetime
-
-`MercurySystemModel`, `PlanetariumModel`, `OrbitsModel` and both screen views are created once and
-live as long as the sim, so their links and derived Properties are never unlinked and they have no
-`dispose()`. `tests/memory-leak.test.ts` checks `TimeModel` (the one class with `dispose()`) via
-`describeDisposalLeaks` (`idempotentDispose: true`), and checks `MercurySystemModel`, `OrbitsModel`,
-and `PlanetariumModel` via create/drop + `forceGC` — including dropping each screen model while a
-shared `MercurySystemModel` stays alive so screen models cannot be pinned by the shared system's
-Properties. Nothing created per event or per frame may hold a link: the Orbits event announcement
-fills its pattern with `StringUtils.fillIn` rather than creating a `PatternStringProperty` each time.
+Arrows move the focused map pin by 5° or pan the focused sky, where +/− zoom.
+The visible Orbits view announces crossings in either direction by matching
+adjacent event timestamps. Keep the one-shot `StringUtils.fillIn` call to
+avoid accumulating a live string binding per crossing.
 
 ## Testing
 
-Requires Node >= 26 (`engines.node` / `devEngines.runtime`); TypeScript tooling scripts run
-natively with `node` instead of `tsx`.
-
-- `npm test` (Vitest):
-  - `tests/TimeModel.test.ts`
-  - `tests/common/astronomy/dateTime.test.ts`
-  - `tests/common/astronomy/mercuryEphemeris.test.ts`
-  - `tests/common/astronomy/mercuryEvents.test.ts`
-  - `tests/common/model/MercurySystemModel.test.ts`
-  - `tests/memory-leak.test.ts` — WeakRef/GC regression suite (`TimeModel`, `MercurySystemModel`,
-    `OrbitsModel`, `PlanetariumModel`)
-- `npm run test:soak` — headless (`tests/soak/headless.soak.ts` via `npm run test:soak:headless`)
-  and browser Reset-All (`tests/soak/browser.spec.ts` via `npm run test:soak:browser`) memory soaks
-- `npm run test:fuzz` (`test:fuzz:quick`, `test:fuzz:long`) — Playwright fuzz smoke
-  (`tests/fuzz/fuzz.spec.ts`)
-- `npm run test:architecture` — Node test runner specs (`tests/architecture.node-test.ts`,
-  `tests/biome-plugins.node-test.ts`)
-
-CI gate: `npm run lint && npm run check && npm run check:architecture && npm run check:unused && npm run build && npm test`.
+`tests/common/model/MercurySystemModel.test.ts` exercises screen changes,
+tracking, rate reversal and event jumps. Under `tests/common/astronomy/`,
+the date tests cover local year spillover, ephemeris tests distinguish site
+motion from geocentric elongation and event tests check the cycle and brackets.
+`tests/memory-leak.test.ts` drops each wrapper with the shared system still alive.
