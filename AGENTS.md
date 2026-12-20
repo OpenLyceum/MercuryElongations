@@ -46,7 +46,8 @@ Both screens have live summaries, localized accessible names, explicit PDOM orde
 
 ## Compliance carve-outs
 
-None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
+- `biome.json`: the generated Natural Earth coastlines in `src/common/view/EarthShoreData.ts` skip `noApproximativeNumericConstant`; coordinate values can resemble constants such as π.
+- `astronomy-engine`: supplies Mercury's geocentric elongation and morning/evening classification; imported only by `mercuryEphemeris.ts`.
 
 ## Testing
 
