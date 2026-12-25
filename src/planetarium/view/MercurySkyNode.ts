@@ -1,4 +1,4 @@
-import { Multilink } from "scenerystack/axon";
+import { Multilink, type TReadOnlyProperty } from "scenerystack/axon";
 import { toFixed, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { StringUtils } from "scenerystack/phetcommon";
@@ -13,9 +13,15 @@ import {
   RadialGradient,
   Rectangle,
   Text,
+  VBox,
 } from "scenerystack/scenery";
-import { AccessibleDraggableOptions, PhetFont } from "scenerystack/scenery-phet";
-import { apparentAngularSeparationDeg, createCatalogToDateTransform } from "../../common/astronomy/mercuryEphemeris.js";
+import { AccessibleDraggableOptions, BackgroundNode, PhetFont } from "scenerystack/scenery-phet";
+import {
+  apparentAngularSeparationDeg,
+  createCatalogToDateTransform,
+  equatorialToHorizonVector,
+  refractedHorizonVector,
+} from "../../common/astronomy/mercuryEphemeris.js";
 import MercuryElongationsHotkeyData from "../../common/MercuryElongationsHotkeyData.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import MercuryElongationsColors from "../../MercuryElongationsColors.js";
@@ -28,32 +34,14 @@ import {
 } from "../model/BrightStarCatalog.js";
 import type { PlanetariumModel } from "../model/PlanetariumModel.js";
 import { createCameraStateProperty } from "./cameraState.js";
+import { dot, horizontalVector, normalize, type Point, SkyProjection, type Vec3 } from "./SkyProjection.js";
 import { groundShape, starVisibilityFromSolarAltitude, twilightSkyColors } from "./skyAtmosphere.js";
-
-type Vec3 = { x: number; y: number; z: number };
-type Point = { x: number; y: number };
 
 const STAR_MAGNITUDE_LIMIT: number = MERCURY_SKY_NODE_SETTINGS.STAR_MAGNITUDE_LIMIT;
 /** Zoom factor per wheel notch. */
 const WHEEL_ZOOM_FACTOR: number = MERCURY_SKY_NODE_SETTINGS.WHEEL_ZOOM_FACTOR;
 
-const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
-const normalize = (v: Vec3): Vec3 => {
-  const length = Math.hypot(v.x, v.y, v.z);
-  return { x: v.x / length, y: v.y / length, z: v.z / length };
-};
-const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
-const horizontalVector = (altitudeDeg: number, azimuthDeg: number): Vec3 => {
-  const altitude = toRadians(altitudeDeg);
-  const azimuth = toRadians(azimuthDeg);
-  const cosAltitude = Math.cos(altitude);
-  return { x: cosAltitude * Math.cos(azimuth), y: cosAltitude * Math.sin(azimuth), z: Math.sin(altitude) };
-};
-
-/** Horizon directions every 2° of azimuth, used to fit the ground region. */
-const HORIZON_SAMPLES: readonly Vec3[] = Array.from({ length: 180 }, (_, index) => horizontalVector(0, index * 2));
-
-/** The horizon line: the same 2° samples, closed back at 360° so the stroke has no gap. */
+/** The horizon line: directions every 2° of azimuth, closed back at 360° so the stroke has no gap. */
 const HORIZON_LINE_SAMPLES: readonly Vec3[] = Array.from({ length: 181 }, (_, index) => horizontalVector(0, index * 2));
 
 /** Label offsets from the body or arc they name, view px (negative is above). */
@@ -61,58 +49,6 @@ const SUN_LABEL_OFFSET_Y: number = MERCURY_SKY_NODE_SETTINGS.SUN_LABEL_OFFSET_Y;
 const MERCURY_LABEL_OFFSET_Y: number = MERCURY_SKY_NODE_SETTINGS.MERCURY_LABEL_OFFSET_Y;
 const ANGLE_LABEL_OFFSET_Y: number = MERCURY_SKY_NODE_SETTINGS.ANGLE_LABEL_OFFSET_Y;
 const HORIZON_LABEL_OFFSET_Y: number = MERCURY_SKY_NODE_SETTINGS.HORIZON_LABEL_OFFSET_Y;
-
-/** Converts a catalogue RA/Dec into the observer's north/east/up horizon frame. */
-const equatorialToHorizonVector = (
-  raHours: number,
-  declinationDeg: number,
-  latitudeDeg: number,
-  localSiderealTimeHours: number,
-): Vec3 => {
-  const declination = toRadians(declinationDeg);
-  const latitude = toRadians(latitudeDeg);
-  const hourAngle = toRadians((localSiderealTimeHours - raHours) * 15);
-  return {
-    x: Math.sin(declination) * Math.cos(latitude) - Math.cos(declination) * Math.sin(latitude) * Math.cos(hourAngle),
-    y: -Math.cos(declination) * Math.sin(hourAngle),
-    z: Math.sin(latitude) * Math.sin(declination) + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle),
-  };
-};
-
-class SkyProjection {
-  private readonly width: number;
-  private readonly height: number;
-  private readonly forward: Vec3;
-  private readonly right: Vec3;
-  private readonly up: Vec3;
-  private readonly focalPx: number;
-
-  public constructor(width: number, height: number, forward: Vec3, fieldOfViewDeg: number) {
-    this.width = width;
-    this.height = height;
-    this.forward = normalize(forward);
-    const azimuth = Math.atan2(this.forward.y, this.forward.x);
-    this.right = { x: -Math.sin(azimuth), y: Math.cos(azimuth), z: 0 };
-    this.up = {
-      x: this.forward.y * this.right.z - this.forward.z * this.right.y,
-      y: this.forward.z * this.right.x - this.forward.x * this.right.z,
-      z: this.forward.x * this.right.y - this.forward.y * this.right.x,
-    };
-    this.focalPx = width / (4 * Math.tan(toRadians(fieldOfViewDeg) / 4));
-  }
-
-  public project(vector: Vec3): Point | null {
-    const z = dot(vector, this.forward);
-    if (z < -0.6) {
-      return null;
-    }
-    const scale = (2 * this.focalPx) / (1 + z);
-    return {
-      x: this.width / 2 + scale * dot(vector, this.right),
-      y: this.height / 2 - scale * dot(vector, this.up),
-    };
-  }
-}
 
 const slerp = (a: Vec3, b: Vec3, fraction: number): Vec3 => {
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
@@ -138,7 +74,18 @@ const starRadius = (magnitude: number): number => {
 };
 
 export class MercurySkyNode extends Node {
-  public constructor(model: PlanetariumModel, width: number, height: number) {
+  /**
+   * @param model
+   * @param width - view width (px)
+   * @param height - view height (px)
+   * @param screenVisibleProperty - whether the screen is showing; the sky is not redrawn while it is hidden
+   */
+  public constructor(
+    model: PlanetariumModel,
+    width: number,
+    height: number,
+    screenVisibleProperty: TReadOnlyProperty<boolean>,
+  ) {
     super({ clipArea: Shape.rect(0, 0, width, height) });
     const system = model.system;
     const labels = StringManager.getInstance().getLabelStrings();
@@ -225,12 +172,6 @@ export class MercurySkyNode extends Node {
       font: new PhetFont(MERCURY_SKY_NODE_SETTINGS.HORIZON_LABEL_FONT_SIZE),
       fill: MercuryElongationsColors.horizonColorProperty,
     });
-    const cardinalLabels = [
-      { azimuth: 0, node: new Text(labels.northStringProperty, labelOptions) },
-      { azimuth: 90, node: new Text(labels.eastCardinalStringProperty, labelOptions) },
-      { azimuth: 180, node: new Text(labels.southStringProperty, labelOptions) },
-      { azimuth: 270, node: new Text(labels.westCardinalStringProperty, labelOptions) },
-    ];
     const sunAltitudeLabel = new Text("", {
       font: new PhetFont(MERCURY_SKY_NODE_SETTINGS.SUN_ALTITUDE_LABEL_FONT_SIZE),
       fill: MercuryElongationsColors.mutedTextColorProperty,
@@ -239,10 +180,41 @@ export class MercurySkyNode extends Node {
       font: new PhetFont(MERCURY_SKY_NODE_SETTINGS.MERCURY_ALTITUDE_LABEL_FONT_SIZE),
       fill: MercuryElongationsColors.mutedTextColorProperty,
     });
-    sunAltitudeLabel.left = MERCURY_SKY_NODE_SETTINGS.ALTITUDE_LABEL_LEFT;
-    sunAltitudeLabel.bottom = height - MERCURY_SKY_NODE_SETTINGS.CONSTRUCTOR_BOTTOM_OFFSET;
-    mercuryAltitudeLabel.left = MERCURY_SKY_NODE_SETTINGS.ALTITUDE_LABEL_LEFT;
-    mercuryAltitudeLabel.bottom = height - 10;
+
+    // With the atmosphere on, the sky and ground run from near black to pale blue, so no one
+    // text color reads everywhere; a translucent backing keeps every label legible.
+    const withBacking = (content: Node): Node =>
+      new BackgroundNode(content, {
+        xMargin: MERCURY_SKY_NODE_SETTINGS.LABEL_BACKING_X_MARGIN,
+        yMargin: MERCURY_SKY_NODE_SETTINGS.LABEL_BACKING_Y_MARGIN,
+        rectangleOptions: {
+          fill: MercuryElongationsColors.skyLabelBackingColorProperty,
+          cornerRadius: MERCURY_SKY_NODE_SETTINGS.LABEL_BACKING_CORNER_RADIUS,
+          visibleProperty: model.showAtmosphereProperty,
+        },
+        pickable: false,
+      });
+    const sunLabelNode = withBacking(sunLabel);
+    const mercuryLabelNode = withBacking(mercuryLabel);
+    const angleLabelNode = withBacking(angleLabel);
+    const horizonLabelNode = withBacking(horizonLabel);
+    const cardinalLabels = [
+      { azimuth: 0, node: withBacking(new Text(labels.northStringProperty, labelOptions)) },
+      { azimuth: 90, node: withBacking(new Text(labels.eastCardinalStringProperty, labelOptions)) },
+      { azimuth: 180, node: withBacking(new Text(labels.southStringProperty, labelOptions)) },
+      { azimuth: 270, node: withBacking(new Text(labels.westCardinalStringProperty, labelOptions)) },
+    ];
+    const altitudeLabelNode = withBacking(
+      new VBox({
+        align: "left",
+        spacing: MERCURY_SKY_NODE_SETTINGS.ALTITUDE_LABEL_SPACING,
+        children: [sunAltitudeLabel, mercuryAltitudeLabel],
+      }),
+    );
+    altitudeLabelNode.boundsProperty.link(() => {
+      altitudeLabelNode.left = MERCURY_SKY_NODE_SETTINGS.ALTITUDE_LABEL_LEFT;
+      altitudeLabelNode.bottom = height - MERCURY_SKY_NODE_SETTINGS.CORNER_LABEL_BOTTOM_OFFSET;
+    });
 
     this.addChild(background);
     this.addChild(starsGlowPath);
@@ -255,28 +227,26 @@ export class MercurySkyNode extends Node {
     this.addChild(sunGlow);
     this.addChild(sunNode);
     this.addChild(mercuryNode);
-    this.addChild(sunLabel);
-    this.addChild(mercuryLabel);
-    this.addChild(angleLabel);
-    this.addChild(horizonLabel);
+    this.addChild(sunLabelNode);
+    this.addChild(mercuryLabelNode);
+    this.addChild(angleLabelNode);
+    this.addChild(horizonLabelNode);
     for (const cardinal of cardinalLabels) {
       this.addChild(cardinal.node);
     }
-    this.addChild(sunAltitudeLabel);
-    this.addChild(mercuryAltitudeLabel);
+    this.addChild(altitudeLabelNode);
 
     const hint = new Text(StringManager.getInstance().getControlStrings().skyHintStringProperty, {
       font: new PhetFont(MERCURY_SKY_NODE_SETTINGS.HINT_FONT_SIZE),
-      fill: MercuryElongationsColors.textColorProperty,
-      opacity: MERCURY_SKY_NODE_SETTINGS.HINT_OPACITY,
+      fill: MercuryElongationsColors.mutedTextColorProperty,
       maxWidth: width / 2 - MERCURY_SKY_NODE_SETTINGS.HINT_MAX_WIDTH_OFFSET,
-      pickable: false,
     });
-    hint.boundsProperty.link(() => {
-      hint.right = width - MERCURY_SKY_NODE_SETTINGS.CONSTRUCTOR_RIGHT_OFFSET;
-      hint.bottom = height - 10;
+    const hintNode = withBacking(hint);
+    hintNode.boundsProperty.link(() => {
+      hintNode.right = width - MERCURY_SKY_NODE_SETTINGS.CONSTRUCTOR_RIGHT_OFFSET;
+      hintNode.bottom = height - MERCURY_SKY_NODE_SETTINGS.CORNER_LABEL_BOTTOM_OFFSET;
     });
-    this.addChild(hint);
+    this.addChild(hintNode);
 
     const drawSamples = (shape: Shape, samples: readonly Vec3[], projection: SkyProjection): void => {
       let previous: Point | null = null;
@@ -323,7 +293,9 @@ export class MercurySkyNode extends Node {
         }
         const ofDate = catalogToDate(raHours, declinationDeg);
         const point = projection.project(
-          equatorialToHorizonVector(ofDate.raHours, ofDate.declinationDeg, latitudeDeg, localSiderealTimeHours),
+          refractedHorizonVector(
+            equatorialToHorizonVector(ofDate.raHours, ofDate.declinationDeg, latitudeDeg, localSiderealTimeHours),
+          ),
         );
         if (!(point && point.x >= -4 && point.x <= width + 4 && point.y >= -4 && point.y <= height + 4)) {
           continue;
@@ -361,15 +333,8 @@ export class MercurySkyNode extends Node {
 
       groundPath.visible = showAtmosphere;
       if (showAtmosphere) {
-        const toVector2 = (point: Point | null): Vector2 | null => (point ? new Vector2(point.x, point.y) : null);
         groundPath.fill = skyColors.ground;
-        groundPath.shape = groundShape(
-          HORIZON_SAMPLES.flatMap((vector) => toVector2(projection.project(vector)) ?? []),
-          toVector2(projection.project({ x: 0, y: 0, z: 1 })),
-          toVector2(projection.project({ x: 0, y: 0, z: -1 })),
-          width,
-          height,
-        );
+        groundPath.shape = groundShape((x) => projection.horizonY(x), width, height);
       }
 
       const starVisibility = showAtmosphere ? starVisibilityFromSolarAltitude(solarAltitudeDeg) : 1;
@@ -380,6 +345,7 @@ export class MercurySkyNode extends Node {
 
     Multilink.multilinkAny(
       [
+        screenVisibleProperty,
         system.snapshotProperty,
         model.skyViewModeProperty,
         model.fixedLookAzimuthDegProperty,
@@ -401,6 +367,10 @@ export class MercurySkyNode extends Node {
         colors.groundDayColorProperty,
       ],
       () => {
+        // The clock is shared with the Orbits screen; showing this screen again redraws the sky.
+        if (!screenVisibleProperty.value) {
+          return;
+        }
         const snapshot = system.snapshotProperty.value;
         const sunName = labels.sunStringProperty.value;
         const mercuryName = labels.mercuryStringProperty.value;
@@ -409,12 +379,7 @@ export class MercurySkyNode extends Node {
         const sunVector = horizontalVector(snapshot.sun.altitudeDeg, snapshot.sun.azimuthDeg);
         const mercuryVector = horizontalVector(snapshot.mercury.altitudeDeg, snapshot.mercury.azimuthDeg);
         const lookDirection = model.getLookDirection();
-        const projection = new SkyProjection(
-          width,
-          height,
-          horizontalVector(lookDirection.altitudeDeg, lookDirection.azimuthDeg),
-          model.fieldOfViewDegProperty.value,
-        );
+        const projection = new SkyProjection(width, height, lookDirection, model.fieldOfViewDegProperty.value);
 
         const starVisibility = drawAtmosphere(snapshot.sun.altitudeDeg, projection);
         if (starVisibility > 0) {
@@ -427,19 +392,22 @@ export class MercurySkyNode extends Node {
         moveBody(sunGlow, sunPoint);
         moveBody(sunNode, sunPoint);
         moveBody(mercuryNode, mercuryPoint);
-        moveBody(sunLabel, sunPoint ? { x: sunPoint.x, y: sunPoint.y + SUN_LABEL_OFFSET_Y } : null);
-        moveBody(mercuryLabel, mercuryPoint ? { x: mercuryPoint.x, y: mercuryPoint.y + MERCURY_LABEL_OFFSET_Y } : null);
+        moveBody(sunLabelNode, sunPoint ? { x: sunPoint.x, y: sunPoint.y + SUN_LABEL_OFFSET_Y } : null);
+        moveBody(
+          mercuryLabelNode,
+          mercuryPoint ? { x: mercuryPoint.x, y: mercuryPoint.y + MERCURY_LABEL_OFFSET_Y } : null,
+        );
 
         const angleSamples = Array.from({ length: 33 }, (_, index) => slerp(sunVector, mercuryVector, index / 32));
         anglePath.shape = pathForSamples(angleSamples, projection);
         const midpoint = projection.project(slerp(sunVector, mercuryVector, 0.5));
         angleLabel.string = `${toFixed(apparentAngularSeparationDeg(snapshot.sun, snapshot.mercury), 2)}°`;
-        moveBody(angleLabel, midpoint ? { x: midpoint.x, y: midpoint.y + ANGLE_LABEL_OFFSET_Y } : null);
+        moveBody(angleLabelNode, midpoint ? { x: midpoint.x, y: midpoint.y + ANGLE_LABEL_OFFSET_Y } : null);
 
         horizonPath.shape = pathForSamples(HORIZON_LINE_SAMPLES, projection);
         const horizonAnchor = projection.project(horizontalVector(0, lookDirection.azimuthDeg));
         moveBody(
-          horizonLabel,
+          horizonLabelNode,
           horizonAnchor ? { x: horizonAnchor.x, y: horizonAnchor.y + HORIZON_LABEL_OFFSET_Y } : null,
         );
 
@@ -488,7 +456,6 @@ export class MercurySkyNode extends Node {
     });
 
     // Grab-and-drag: the sky follows the pointer, so dragging right turns the camera left.
-    const degreesPerPixel = (): number => model.fieldOfViewDegProperty.value / width;
     let lastPoint: Vector2 | null = null;
     this.addInputListener(
       new DragListener({
@@ -498,8 +465,14 @@ export class MercurySkyNode extends Node {
         drag: (event) => {
           const point = this.globalToLocalPoint(event.pointer.point);
           if (lastPoint) {
-            const scale = degreesPerPixel();
-            model.panBy(-(point.x - lastPoint.x) * scale, (point.y - lastPoint.y) * scale);
+            const projection = new SkyProjection(
+              width,
+              height,
+              model.getLookDirection(),
+              model.fieldOfViewDegProperty.value,
+            );
+            const pan = projection.panForDrag(point.x - lastPoint.x, point.y - lastPoint.y);
+            model.panBy(pan.azimuthDeg, pan.altitudeDeg);
           }
           lastPoint = point;
         },

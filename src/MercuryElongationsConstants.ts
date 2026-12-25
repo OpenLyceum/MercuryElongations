@@ -68,8 +68,22 @@ export const LOOK_PAN_KEYBOARD_STEP_DEG = 3;
 export const DEFAULT_SHOW_ATMOSPHERE = false;
 export const DEFAULT_SHOW_CARDINALS = true;
 
-/** Orbit-screen event readout: an event is "now" when the clock is within this many days of it. */
+/** An event is "now" when the clock is within this many days of it. */
 export const EVENT_NOW_WINDOW_DAYS = 1.5;
+/** During playback an event stays "now" for this many real seconds after the clock leaves that window. */
+export const EVENT_NOW_HOLD_SECONDS = 0.5;
+/**
+ * Repeated ephemeris searches return the same event at times a few milliseconds apart,
+ * so times closer than this are treated as the same event.
+ */
+export const EVENT_MATCH_TOLERANCE_MS = 60_000;
+
+/**
+ * Fastest playback (days per second) that shows the daily motion of the sky. Beyond it the
+ * planetarium advances in whole solar days, so day and night never flash (WCAG 2.3.1 allows
+ * at most three large flashes per second) and Mercury's own motion is readable.
+ */
+export const MAX_DIURNAL_RATE_DAYS_PER_SECOND = 1;
 
 export const ORBIT_VIEW_WIDTH = 724;
 export const ORBIT_VIEW_HEIGHT = 520;
@@ -102,10 +116,6 @@ export const MERCURY_ELONGATIONS_CONTROL_OPTIONS_SETTINGS = {
   MERCURY_ELONGATIONS_NUMBER_CONTROL_OPTIONS_ARROW_BUTTON_SPACING: 3,
   /** Mercury elongations number control options vertical spacing (px). */
   MERCURY_ELONGATIONS_NUMBER_CONTROL_OPTIONS_VERTICAL_SPACING: 4,
-  /** Compact spinner number control options scale (dimensionless). */
-  COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS_SCALE: 0.62,
-  /** Compact spinner number control options spacing (px). */
-  COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS_SPACING: 3,
   /** Mercury elongations checkbox options spacing (px). */
   MERCURY_ELONGATIONS_CHECKBOX_OPTIONS_SPACING: 4,
 } as const;
@@ -170,10 +180,8 @@ export const LOCATION_PRESET_SETTINGS = {
   PRESET_MATCH_TOLERANCE_DEG: 1e-6,
 } as const;
 
-/** Settings for common/model/MercurySystemModel.ts. */
-export const MERCURY_SYSTEM_MODEL_SETTINGS = {
-  /** Start the "next greatest elongation" search a minute ahead, so the current event is skipped. */
-  NEXT_EVENT_SEARCH_OFFSET_MS: 60_000,
+/** Settings for the greatest-elongation jumps in common/astronomy/mercuryEvents.ts. */
+export const GREATEST_ELONGATION_SEARCH_SETTINGS = {
   /** "Previous greatest elongation" searches forward from this far back (days), a bit more than one synodic period (~116 d), stepping event to event for at most PREVIOUS_EVENT_MAX_STEPS until it reaches the current time. */
   PREVIOUS_EVENT_LOOKBACK_DAYS: 200,
   /** Previous event max steps (count). */
@@ -182,8 +190,14 @@ export const MERCURY_SYSTEM_MODEL_SETTINGS = {
 
 /** Settings for common/view/LocalDateTimeControl.ts. */
 export const LOCAL_DATE_TIME_CONTROL_SETTINGS = {
-  /** Spinner max width (px). */
+  /** Title max width (px). */
   SPINNER_MAX_WIDTH: 40,
+  /** Space between a title and its spinner, and between the value and its arrows (px). */
+  SPINNER_SPACING: 3,
+  /** Arrow button height as a fraction of the value display's height (dimensionless). */
+  SPINNER_ARROWS_SCALE: 1,
+  /** Space either side of the value (px). */
+  SPINNER_VALUE_X_MARGIN: 6,
   /** Constructor x spacing (px). */
   CONSTRUCTOR_X_SPACING: 8,
   /** Constructor y spacing (px). */
@@ -350,20 +364,17 @@ export const ORBITS_SCREEN_SUMMARY_CONTENT_SETTINGS = {
 export const ORBITS_SCREEN_VIEW_SETTINGS = {
   CONSTRUCTOR_LEFT_OFFSET: 10, // px
   CONSTRUCTOR_TOP_OFFSET: 10, // px
-
-  /** While playing, an event stays flagged as "now" for at least this many real seconds. */
-  EVENT_NOW_MIN_REAL_SECONDS: 0.75,
 } as const;
 
 /** Settings for planetarium/model/BrightStarCatalog.ts. */
 export const BRIGHT_STAR_CATALOG_SETTINGS = {
   /** Bright star count (count). */
-  BRIGHT_STAR_COUNT: 4103,
+  BRIGHT_STAR_COUNT: 4092,
 } as const;
 
 /** Settings for planetarium/view/MercurySkyNode.ts. */
 export const MERCURY_SKY_NODE_SETTINGS = {
-  CONSTRUCTOR_BOTTOM_OFFSET: 30, // px
+  CORNER_LABEL_BOTTOM_OFFSET: 8, // px
   HINT_MAX_WIDTH_OFFSET: 20, // px
   CONSTRUCTOR_RIGHT_OFFSET: 12, // px
 
@@ -430,11 +441,17 @@ export const MERCURY_SKY_NODE_SETTINGS = {
   /** Mercury altitude label font size (px). */
   MERCURY_ALTITUDE_LABEL_FONT_SIZE: 13,
   /** Left inset for the sun/mercury altitude labels (px). */
-  ALTITUDE_LABEL_LEFT: 14,
+  ALTITUDE_LABEL_LEFT: 10,
+  /** Space between the two altitude readouts (px). */
+  ALTITUDE_LABEL_SPACING: 3,
   /** Hint font size (px). */
   HINT_FONT_SIZE: 12,
-  /** Hint opacity (dimensionless). */
-  HINT_OPACITY: 0.6,
+  /** Backing shown behind the labels while the atmosphere is drawn: margins and corner radius (px). */
+  LABEL_BACKING_X_MARGIN: 4,
+  LABEL_BACKING_Y_MARGIN: 2,
+  LABEL_BACKING_CORNER_RADIUS: 4,
+  /** Dragging near the zenith divides by the cosine of the altitude; this floor keeps the turn finite. */
+  PAN_MIN_COS_ALTITUDE: 0.1,
 } as const;
 
 /** Settings for planetarium/view/PlanetariumScreenSummaryContent.ts. */
@@ -479,6 +496,8 @@ export const SKY_ATMOSPHERE_SETTINGS = {
   CIVIL_TWILIGHT_DEG: -6,
   /** Astronomical twilight sun altitude (deg). */
   ASTRONOMICAL_TWILIGHT_DEG: -18,
+  /** Straight segments used to draw the ground's edge across the view (count). */
+  GROUND_EDGE_SEGMENTS: 64,
 } as const;
 
 /** Settings for preferences/MercuryElongationsPreferencesNode.ts. */

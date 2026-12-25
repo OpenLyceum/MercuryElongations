@@ -1,11 +1,13 @@
-import { Body, SearchMaxElongation } from "astronomy-engine";
-import { DerivedProperty, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
+import { DerivedProperty, Multilink, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
 import {
   CIVIL_TIME_MS_RANGE,
   DEFAULT_TIME_RATE_INDEX,
+  EVENT_MATCH_TOLERANCE_MS,
+  EVENT_NOW_HOLD_SECONDS,
+  EVENT_NOW_WINDOW_DAYS,
   LATITUDE_RANGE,
   LONGITUDE_RANGE,
-  MERCURY_SYSTEM_MODEL_SETTINGS,
+  MAX_DIURNAL_RATE_DAYS_PER_SECOND,
   MILLISECONDS_PER_DAY,
   MILLISECONDS_PER_SIDEREAL_DAY,
   TIME_RATE_DAYS_PER_SECOND,
@@ -17,20 +19,17 @@ import {
   resolveInitialLongitudeDeg,
 } from "../../preferences/mercuryElongationsQueryParameters.js";
 import { type MercurySnapshot, mercurySnapshot, type ObserverLocation } from "../astronomy/mercuryEphemeris.js";
-import { type MercuryEventContext, MercuryEventTimeline } from "../astronomy/mercuryEvents.js";
+import {
+  crossedMercuryEvent,
+  isSameMercuryEvent,
+  type MercuryEvent,
+  type MercuryEventContext,
+  MercuryEventTimeline,
+  nextGreatestElongationMs,
+  previousGreatestElongationMs,
+} from "../astronomy/mercuryEvents.js";
 import { TimeModel } from "../TimeModel.js";
 import { LOCATION_PRESET_COORDINATES, type LocationPreset, presetForLocation } from "./LocationPreset.js";
-
-/** Start the "next greatest elongation" search a minute ahead, so the current event is skipped. */
-const NEXT_EVENT_SEARCH_OFFSET_MS: number = MERCURY_SYSTEM_MODEL_SETTINGS.NEXT_EVENT_SEARCH_OFFSET_MS;
-
-/**
- * "Previous greatest elongation" searches forward from this far back (days), a bit
- * more than one synodic period (~116 d), stepping event to event for at most
- * PREVIOUS_EVENT_MAX_STEPS until it reaches the current time.
- */
-const PREVIOUS_EVENT_LOOKBACK_DAYS: number = MERCURY_SYSTEM_MODEL_SETTINGS.PREVIOUS_EVENT_LOOKBACK_DAYS;
-const PREVIOUS_EVENT_MAX_STEPS: number = MERCURY_SYSTEM_MODEL_SETTINGS.PREVIOUS_EVENT_MAX_STEPS;
 
 export class MercurySystemModel {
   public readonly timer = new TimeModel();
@@ -51,6 +50,23 @@ export class MercurySystemModel {
   public readonly snapshotProperty: TReadOnlyProperty<MercurySnapshot>;
   /** The conjunction or greatest elongation most recently passed, and the next one ahead. */
   public readonly eventContextProperty: TReadOnlyProperty<MercuryEventContext>;
+  /**
+   * The event happening now: the clock is within EVENT_NOW_WINDOW_DAYS of it or, during
+   * playback, was within the last EVENT_NOW_HOLD_SECONDS of real time. Null otherwise.
+   */
+  public readonly currentEventProperty: TReadOnlyProperty<MercuryEvent | null>;
+  private readonly writableCurrentEventProperty = new Property<MercuryEvent | null>(null, {
+    valueComparisonStrategy: isSameMercuryEvent,
+  });
+  /** Real seconds left before a passed event stops being "now". */
+  private currentEventHoldSeconds = 0;
+
+  /** Whether a greatest elongation lies ahead of / behind the clock within the supported dates. */
+  public readonly hasNextGreatestElongationProperty: TReadOnlyProperty<boolean>;
+  public readonly hasPreviousGreatestElongationProperty: TReadOnlyProperty<boolean>;
+
+  /** Playback time (days) not yet applied while advancing in whole solar days. */
+  private pendingDays = 0;
 
   public constructor() {
     this.timeRateDaysPerSecondProperty = new DerivedProperty(
@@ -89,9 +105,55 @@ export class MercurySystemModel {
       (civilTimeMs) => timeline.contextAt(civilTimeMs),
       {
         valueComparisonStrategy: (a, b) =>
-          a.previous?.timeMs === b.previous?.timeMs && a.next?.timeMs === b.next?.timeMs,
+          isSameMercuryEvent(a.previous, b.previous) && isSameMercuryEvent(a.next, b.next),
       },
     );
+
+    this.currentEventProperty = this.writableCurrentEventProperty;
+    this.eventContextProperty.lazyLink((context, oldContext) => {
+      // Catches an event that a long frame stepped right over.
+      const crossed = this.timer.isPlayingProperty.value ? crossedMercuryEvent(oldContext, context) : null;
+      if (crossed) {
+        this.setCurrentEvent(crossed);
+      }
+    });
+    Multilink.multilink(
+      [this.civilTimeMsProperty, this.eventContextProperty, this.timer.isPlayingProperty],
+      (civilTimeMs, context, isPlaying) => {
+        const nearby = [context.previous, context.next]
+          .filter((event) => event !== null)
+          .map((event) => ({ event, distanceMs: Math.abs(event.timeMs - civilTimeMs) }))
+          .filter(({ distanceMs }) => distanceMs <= EVENT_NOW_WINDOW_DAYS * MILLISECONDS_PER_DAY)
+          .sort((a, b) => a.distanceMs - b.distanceMs)[0];
+        if (nearby) {
+          this.setCurrentEvent(nearby.event);
+        } else if (!isPlaying) {
+          this.writableCurrentEventProperty.value = null;
+        }
+      },
+    );
+
+    const lastGreatestMs = previousGreatestElongationMs(CIVIL_TIME_MS_RANGE.max) ?? CIVIL_TIME_MS_RANGE.min;
+    const firstGreatestMs = nextGreatestElongationMs(CIVIL_TIME_MS_RANGE.min) ?? CIVIL_TIME_MS_RANGE.max;
+    this.hasNextGreatestElongationProperty = new DerivedProperty(
+      [this.civilTimeMsProperty],
+      (civilTimeMs) => civilTimeMs < lastGreatestMs - EVENT_MATCH_TOLERANCE_MS,
+    );
+    this.hasPreviousGreatestElongationProperty = new DerivedProperty(
+      [this.civilTimeMsProperty],
+      (civilTimeMs) => civilTimeMs > firstGreatestMs + EVENT_MATCH_TOLERANCE_MS,
+    );
+
+    const clearPendingDays = (): void => {
+      this.pendingDays = 0;
+    };
+    this.timer.isPlayingProperty.lazyLink(clearPendingDays);
+    this.timeRateIndexProperty.lazyLink(clearPendingDays);
+  }
+
+  private setCurrentEvent(event: MercuryEvent): void {
+    this.writableCurrentEventProperty.value = event;
+    this.currentEventHoldSeconds = EVENT_NOW_HOLD_SECONDS;
   }
 
   public setCivilTimeMs(civilTimeMs: number): void {
@@ -123,38 +185,48 @@ export class MercurySystemModel {
     this.timeRateIndexProperty.value = Math.min(TIME_RATE_INDEX_RANGE.max, this.timeRateIndexProperty.value + 1);
   }
 
+  /** Jumps to the next greatest elongation; does nothing when none lies within the supported dates. */
   public goToNextGreatestElongation(): void {
-    const start = new Date(this.civilTimeMsProperty.value + NEXT_EVENT_SEARCH_OFFSET_MS);
-    this.setCivilTimeAndPause(SearchMaxElongation(Body.Mercury, start).time.date.getTime());
+    this.goToEvent(nextGreatestElongationMs(this.civilTimeMsProperty.value));
   }
 
+  /** Jumps to the previous greatest elongation; does nothing when none lies within the supported dates. */
   public goToPreviousGreatestElongation(): void {
-    const currentMs = this.civilTimeMsProperty.value;
-    let event = SearchMaxElongation(
-      Body.Mercury,
-      new Date(currentMs - PREVIOUS_EVENT_LOOKBACK_DAYS * MILLISECONDS_PER_DAY),
-    );
-    let previousMs = event.time.date.getTime();
-    for (let index = 0; index < PREVIOUS_EVENT_MAX_STEPS; index++) {
-      const next = SearchMaxElongation(Body.Mercury, new Date(previousMs + MILLISECONDS_PER_DAY));
-      const nextMs = next.time.date.getTime();
-      if (nextMs >= currentMs) {
-        break;
-      }
-      event = next;
-      previousMs = nextMs;
-    }
-    this.setCivilTimeAndPause(event.time.date.getTime());
+    this.goToEvent(previousGreatestElongationMs(this.civilTimeMsProperty.value));
   }
 
-  public step(dt: number): void {
+  private goToEvent(eventMs: number | null): void {
+    if (eventMs !== null) {
+      this.setCivilTimeAndPause(eventMs);
+    }
+  }
+
+  /**
+   * Advances playback by `dt` real seconds.
+   *
+   * @param dt - real seconds
+   * @param wholeDaysWhenFast - above MAX_DIURNAL_RATE_DAYS_PER_SECOND, advance only in whole
+   *   solar days so the time of day stays fixed (the planetarium's sky would flash otherwise)
+   */
+  public step(dt: number, wholeDaysWhenFast = false): void {
     if (this.timer.isPlayingProperty.value) {
-      const deltaMs = dt * this.timeRateDaysPerSecondProperty.value * MILLISECONDS_PER_DAY;
-      const next = this.civilTimeMsProperty.value + deltaMs;
+      const rate = this.timeRateDaysPerSecondProperty.value;
+      let days = dt * rate;
+      if (wholeDaysWhenFast && Math.abs(rate) > MAX_DIURNAL_RATE_DAYS_PER_SECOND) {
+        this.pendingDays += days;
+        days = Math.trunc(this.pendingDays);
+        this.pendingDays -= days;
+      }
+      this.currentEventHoldSeconds -= dt;
+      const next = this.civilTimeMsProperty.value + days * MILLISECONDS_PER_DAY;
       if (next <= CIVIL_TIME_MS_RANGE.min || next >= CIVIL_TIME_MS_RANGE.max) {
         this.timer.isPlayingProperty.value = false;
       }
       this.setCivilTimeMs(next);
+      // Inside an event's window, a clock that moved has just renewed the hold.
+      if (days !== 0 && this.currentEventHoldSeconds <= 0) {
+        this.writableCurrentEventProperty.value = null;
+      }
     }
   }
 

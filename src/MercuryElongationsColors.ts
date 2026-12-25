@@ -62,6 +62,11 @@ const MercuryElongationsColors = {
     default: "#3a4a38",
     projector: "#8a9a78",
   }),
+  /** Translucent backing that keeps sky labels readable over any sky or ground color. */
+  skyLabelBackingColorProperty: new ProfileColorProperty(MercuryElongationsNamespace, "skyLabelBacking", {
+    default: "rgba( 2, 6, 17, 0.75 )",
+    projector: "rgba( 255, 255, 255, 0.8 )",
+  }),
   gridColorProperty: new ProfileColorProperty(MercuryElongationsNamespace, "grid", {
     default: "#365f83",
     projector: "#6b8499",

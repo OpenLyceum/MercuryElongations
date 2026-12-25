@@ -4,14 +4,12 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { Rectangle } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
-import type { MercuryEvent } from "../../common/astronomy/mercuryEvents.js";
+import { crossedMercuryEvent } from "../../common/astronomy/mercuryEvents.js";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/MercuryElongationsButtonOptions.js";
 import { TimeControlPanel } from "../../common/view/TimeControlPanel.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import MercuryElongationsColors from "../../MercuryElongationsColors.js";
 import {
-  EVENT_NOW_WINDOW_DAYS,
-  MILLISECONDS_PER_DAY,
   ORBIT_VIEW_HEIGHT,
   ORBIT_VIEW_WIDTH,
   ORBITS_SCREEN_VIEW_SETTINGS,
@@ -21,9 +19,6 @@ import type { OrbitsModel } from "../model/OrbitsModel.js";
 import { MercuryOrbitNode } from "./MercuryOrbitNode.js";
 import { allMercuryEventNameProperties, mercuryEventNameProperty, OrbitEventsPanel } from "./OrbitEventsPanel.js";
 import { OrbitsScreenSummaryContent } from "./OrbitsScreenSummaryContent.js";
-
-/** While playing, an event stays flagged as "now" for at least this many real seconds. */
-const EVENT_NOW_MIN_REAL_SECONDS: number = ORBITS_SCREEN_VIEW_SETTINGS.EVENT_NOW_MIN_REAL_SECONDS;
 
 export type OrbitsScreenViewOptions = ScreenViewOptions;
 
@@ -42,22 +37,8 @@ export class OrbitsScreenView extends ScreenView {
       }),
     );
 
-    // The event the clock is passing through, if any. The window widens with the
-    // playback rate so fast animation still shows each event for a moment.
-    const currentEventProperty = new DerivedProperty(
-      [system.eventContextProperty, system.civilTimeMsProperty, system.timeRateDaysPerSecondProperty],
-      (context, civilTimeMs, rate): MercuryEvent | null => {
-        const windowMs =
-          Math.max(EVENT_NOW_WINDOW_DAYS, Math.abs(rate) * EVENT_NOW_MIN_REAL_SECONDS) * MILLISECONDS_PER_DAY;
-        const candidates = [context.previous, context.next].filter(
-          (event): event is MercuryEvent => event !== null && Math.abs(event.timeMs - civilTimeMs) <= windowMs,
-        );
-        candidates.sort((a, b) => Math.abs(a.timeMs - civilTimeMs) - Math.abs(b.timeMs - civilTimeMs));
-        return candidates[0] ?? null;
-      },
-    );
     const currentEventNameProperty = new DerivedProperty(
-      [currentEventProperty, ...allMercuryEventNameProperties()],
+      [system.currentEventProperty, ...allMercuryEventNameProperties()],
       (event) => (event ? mercuryEventNameProperty(event.kind).value : null),
     );
 
@@ -90,13 +71,9 @@ export class OrbitsScreenView extends ScreenView {
     // Announce each event as the clock passes through it (either direction).
     const eventPassedPattern = StringManager.getInstance().getCommonA11yStrings().eventPassedStringProperty;
     system.eventContextProperty.lazyLink((context, oldContext) => {
-      const passed =
-        context.previous && context.previous.timeMs === oldContext.next?.timeMs
-          ? context.previous
-          : context.next && context.next.timeMs === oldContext.previous?.timeMs
-            ? context.next
-            : null;
-      if (passed && this.isVisible()) {
+      const passed = crossedMercuryEvent(oldContext, context);
+      // A step or jump made while paused has its own announcement, from the time panel.
+      if (passed && system.timer.isPlayingProperty.value && this.isVisible()) {
         // Filled once with StringUtils rather than a new PatternStringProperty per
         // event, which would never be disposed and would pile up during playback.
         this.addAccessibleResponse(

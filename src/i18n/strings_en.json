@@ -107,7 +107,8 @@
         "locationMap": "Location map",
         "locationMapHelp": "Drag the pin on the world map, or use the arrow keys, to set the latitude and longitude."
       },
-      "eventPassed": "Mercury passed {{event}}."
+      "eventPassed": "Mercury passed {{event}}.",
+      "timeChanged": "{{date}} local solar time. Mercury is {{angle}} degrees {{direction}} of the Sun."
     },
     "planetarium": {
       "cameraState": "Looking at azimuth {{azimuth}}°, altitude {{altitude}}°; field of view {{fieldOfView}}°.",
@@ -127,7 +128,7 @@
       },
       "screenSummary": {
         "playArea": "A star-filled planetarium view from the observer's location shows the Sun, Mercury, the horizon, and their angular separation.",
-        "controlArea": "Observer location sets where on Earth the sky is seen from. View controls choose what the camera follows, zoom, and whether the atmosphere and cardinal points are drawn. Time controls set the date, step by solar or sidereal days, animate time at several rates, or jump between greatest elongations.",
+        "controlArea": "Observer location sets where on Earth the sky is seen from. View controls choose what the camera follows, zoom, and whether the atmosphere and cardinal points are drawn. Time controls set the date, step by solar or sidereal days, animate time at several rates, or jump between greatest elongations. Above one day per second, the sky moves in whole solar days, so the time of day stays the same.",
         "interactionHint": "Drag the sky or choose a view mode, then change the date or play time to compare each body's motion against the stars."
       }
     },

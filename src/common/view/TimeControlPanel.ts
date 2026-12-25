@@ -1,4 +1,4 @@
-import { roundSymmetric } from "scenerystack/dot";
+import { roundSymmetric, toFixed } from "scenerystack/dot";
 import { TIME_CONTROL_PANEL_SETTINGS } from "../../MercuryElongationsConstants.js";
 /**
  * TimeControlPanel.ts
@@ -106,17 +106,35 @@ export class TimeControlPanel extends MercuryElongationsPanel {
       },
     );
 
+    /** Speaks the date and elongation a step or jump arrived at. */
+    const announceTime = (): void => {
+      const { elongationDeg } = model.snapshotProperty.value;
+      content.addAccessibleResponse(
+        StringUtils.fillIn(strings.getCommonA11yStrings().timeChangedStringProperty.value, {
+          date: formatLocalDateTime(model.civilTimeMsProperty.value, model.longitudeProperty.value),
+          angle: toFixed(elongationDeg, TIME_CONTROL_PANEL_SETTINGS.ELONGATION_DECIMAL_PLACES),
+          direction: directionProperty.value,
+        }),
+      );
+    };
+
+    /** A button that moves the clock, then announces where it landed. */
     const textButton = (
       labelProperty: TReadOnlyProperty<string>,
       accessibleName: TReadOnlyProperty<string>,
-      listener: () => void,
-      maxWidth: number = TIME_CONTROL_PANEL_SETTINGS.DEFAULT_MAX_WIDTH,
+      moveClock: () => void,
+      maxWidth: number,
+      options?: { enabledProperty: TReadOnlyProperty<boolean> },
     ): RectangularPushButton =>
       new RectangularPushButton({
         ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
         content: new Text(labelProperty, { font, fill: LIGHT_SURFACE_TEXT_FILL, maxWidth }),
         accessibleName,
-        listener,
+        listener: () => {
+          moveClock();
+          announceTime();
+        },
+        ...options,
         xMargin: TIME_CONTROL_PANEL_SETTINGS.TEXT_BUTTON_X_MARGIN,
         yMargin: TIME_CONTROL_PANEL_SETTINGS.TEXT_BUTTON_Y_MARGIN,
       });
@@ -227,12 +245,14 @@ export class TimeControlPanel extends MercuryElongationsPanel {
               a11y.previousGreatestStringProperty,
               () => model.goToPreviousGreatestElongation(),
               TIME_CONTROL_PANEL_SETTINGS.PREVIOUS_GREATEST_TEXT_BUTTON_MAX_WIDTH,
+              { enabledProperty: model.hasPreviousGreatestElongationProperty },
             ),
             textButton(
               controls.nextGreatestStringProperty,
               a11y.nextGreatestStringProperty,
               () => model.goToNextGreatestElongation(),
               TIME_CONTROL_PANEL_SETTINGS.NEXT_GREATEST_TEXT_BUTTON_MAX_WIDTH,
+              { enabledProperty: model.hasNextGreatestElongationProperty },
             ),
           ],
         }),

@@ -105,6 +105,6 @@ export class PlanetariumModel implements TModel {
   }
 
   public step(dt: number): void {
-    this.system.step(dt);
+    this.system.step(dt, true);
   }
 }

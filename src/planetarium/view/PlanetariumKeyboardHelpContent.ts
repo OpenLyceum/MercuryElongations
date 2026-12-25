@@ -13,6 +13,7 @@ import {
   KeyboardHelpSectionRow,
   MoveDraggableItemsKeyboardHelpSection,
   SliderControlsKeyboardHelpSection,
+  SpinnerControlsKeyboardHelpSection,
   TextKeyNode,
   TimeControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
@@ -35,6 +36,7 @@ export class PlanetariumKeyboardHelpContent extends TwoColumnKeyboardHelpContent
       [new MoveDraggableItemsKeyboardHelpSection(), skyViewSection, new SliderControlsKeyboardHelpSection()],
       [
         new TimeControlsKeyboardHelpSection(),
+        new SpinnerControlsKeyboardHelpSection({ includeSmallerStepsRow: false }),
         new ComboBoxKeyboardHelpSection(),
         new BasicActionsKeyboardHelpSection({ withCheckboxContent: true }),
       ],

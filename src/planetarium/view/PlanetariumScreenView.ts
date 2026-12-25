@@ -35,7 +35,7 @@ export class PlanetariumScreenView extends ScreenView {
       }),
     );
 
-    const sky = new MercurySkyNode(model, PLANETARIUM_WIDTH, PLANETARIUM_HEIGHT);
+    const sky = new MercurySkyNode(model, PLANETARIUM_WIDTH, PLANETARIUM_HEIGHT, this.visibleProperty);
     sky.left = SCREEN_VIEW_MARGIN;
     sky.top = SCREEN_VIEW_MARGIN;
     this.addChild(sky);

@@ -5,8 +5,11 @@ import {
   BEREA_LONGITUDE_DEG,
   DEFAULT_CIVIL_TIME_MS,
   DEFAULT_FIELD_OF_VIEW_DEG,
+  EVENT_NOW_HOLD_SECONDS,
   MILLISECONDS_PER_DAY,
   MILLISECONDS_PER_SIDEREAL_DAY,
+  TIME_RATE_DAYS_PER_SECOND,
+  TIME_RATE_INDEX_RANGE,
 } from "../../../src/MercuryElongationsConstants.js";
 import { OrbitsModel } from "../../../src/orbits/model/OrbitsModel.js";
 import { PlanetariumModel } from "../../../src/planetarium/model/PlanetariumModel.js";
@@ -60,6 +63,90 @@ describe("MercurySystemModel", () => {
     model.goToPreviousGreatestElongation();
     expect(model.civilTimeMsProperty.value).toBeLessThan(next);
     expect(model.snapshotProperty.value.elongationDeg).toBeGreaterThan(18);
+  });
+
+  it("never sticks on an event when stepping between greatest elongations", () => {
+    const model = new MercurySystemModel();
+    const toleranceMs = 60_000;
+    for (let year = 1505; year < 2490; year += 8) {
+      model.setCivilTimeMs(Date.UTC(year, (year * 7) % 12, 1));
+      model.goToNextGreatestElongation();
+      const first = model.civilTimeMsProperty.value;
+      const { previous, next } = model.eventContextProperty.value;
+      expect(Math.abs((previous?.timeMs ?? 0) - first), `listed as last, ${year}`).toBeLessThan(toleranceMs);
+      expect(next?.kind).toMatch(/Conjunction$/);
+      model.goToNextGreatestElongation();
+      expect(model.civilTimeMsProperty.value - first).toBeGreaterThan(20 * MILLISECONDS_PER_DAY);
+      model.goToPreviousGreatestElongation();
+      expect(Math.abs(model.civilTimeMsProperty.value - first), `previous, ${year}`).toBeLessThan(toleranceMs);
+    }
+  });
+
+  it("stays put when no greatest elongation is left in the supported dates", () => {
+    const model = new MercurySystemModel();
+    expect(model.hasNextGreatestElongationProperty.value).toBe(true);
+    expect(model.hasPreviousGreatestElongationProperty.value).toBe(true);
+
+    const late = Date.UTC(2500, 11, 26);
+    model.setCivilTimeMs(late);
+    expect(model.hasNextGreatestElongationProperty.value).toBe(false);
+    model.goToNextGreatestElongation();
+    expect(model.civilTimeMsProperty.value).toBe(late);
+    // The last one in range is still reachable, and then has nothing after it.
+    model.goToPreviousGreatestElongation();
+    expect(model.civilTimeMsProperty.value).toBeLessThan(late);
+    expect(model.hasNextGreatestElongationProperty.value).toBe(false);
+
+    const early = Date.UTC(1500, 0, 6);
+    model.setCivilTimeMs(early);
+    expect(model.hasPreviousGreatestElongationProperty.value).toBe(false);
+    model.goToPreviousGreatestElongation();
+    expect(model.civilTimeMsProperty.value).toBe(early);
+    model.goToNextGreatestElongation();
+    expect(model.civilTimeMsProperty.value).toBeGreaterThan(early);
+    expect(model.hasPreviousGreatestElongationProperty.value).toBe(false);
+  });
+
+  it("flags an event as current only near it while paused, whatever the rate", () => {
+    const model = new MercurySystemModel();
+    model.timeRateIndexProperty.value = TIME_RATE_INDEX_RANGE.max;
+    model.setCivilTimeMs(Date.UTC(2024, 4, 25, 12));
+    expect(model.currentEventProperty.value).toBeNull();
+    model.goToPreviousGreatestElongation();
+    expect(model.currentEventProperty.value?.kind).toBe("greatestWestern");
+    model.jumpDays(1);
+    expect(model.currentEventProperty.value?.kind).toBe("greatestWestern");
+    model.jumpDays(1);
+    expect(model.currentEventProperty.value).toBeNull();
+  });
+
+  it.each([1 / 60, 0.25])("holds a passed event briefly during fast playback (frames of %f s)", (dt) => {
+    const model = new MercurySystemModel();
+    model.setCivilTimeMs(Date.UTC(2024, 4, 9));
+    model.goToNextGreatestElongation();
+    model.jumpDays(-4);
+    model.timeRateIndexProperty.value = TIME_RATE_INDEX_RANGE.max;
+    model.timer.isPlayingProperty.value = true;
+    const seen: boolean[] = [];
+    for (let time = 0; time < 1; time += dt) {
+      model.step(dt);
+      seen.push(model.currentEventProperty.value !== null);
+    }
+    const shownSeconds = seen.filter(Boolean).length * dt;
+    expect(shownSeconds).toBeGreaterThanOrEqual(EVENT_NOW_HOLD_SECONDS);
+    expect(shownSeconds).toBeLessThan(EVENT_NOW_HOLD_SECONDS + 0.3);
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it("drops a held event as soon as playback pauses away from it", () => {
+    const model = new MercurySystemModel();
+    model.goToNextGreatestElongation();
+    model.timeRateIndexProperty.value = TIME_RATE_INDEX_RANGE.max;
+    model.timer.isPlayingProperty.value = true;
+    model.step(0.1);
+    expect(model.currentEventProperty.value).not.toBeNull();
+    model.timer.isPlayingProperty.value = false;
+    expect(model.currentEventProperty.value).toBeNull();
   });
 
   it("reset restores the date, rate, and paused state", () => {
@@ -127,6 +214,32 @@ describe("MercurySystemModel", () => {
     expect(next?.timeMs).toBeGreaterThan(DEFAULT_CIVIL_TIME_MS);
     model.goToNextGreatestElongation();
     expect(model.eventContextProperty.value.previous?.kind).toMatch(/^greatest/);
+  });
+});
+
+describe("PlanetariumModel playback", () => {
+  it.each([1, 3, 10, 30, -10])("keeps the time of day fixed only above 1 day/s (rate %i)", (rate) => {
+    const system = new MercurySystemModel();
+    const planetarium = new PlanetariumModel(system);
+    system.timeRateIndexProperty.value = TIME_RATE_DAYS_PER_SECOND.indexOf(rate as 1);
+    system.timer.isPlayingProperty.value = true;
+    let partialDays = 0;
+    for (let frame = 0; frame < 121; frame++) {
+      planetarium.step(1 / 60);
+      const days = (system.civilTimeMsProperty.value - DEFAULT_CIVIL_TIME_MS) / MILLISECONDS_PER_DAY;
+      partialDays += Number.isInteger(days) ? 0 : 1;
+    }
+    const elapsedDays = (system.civilTimeMsProperty.value - DEFAULT_CIVIL_TIME_MS) / MILLISECONDS_PER_DAY;
+    expect(Math.abs(elapsedDays - (rate * 121) / 60)).toBeLessThan(1);
+    expect(partialDays > 0).toBe(Math.abs(rate) === 1);
+  });
+
+  it("plays the Orbits screen smoothly at every rate", () => {
+    const system = new MercurySystemModel();
+    system.timeRateIndexProperty.value = TIME_RATE_INDEX_RANGE.max;
+    system.timer.isPlayingProperty.value = true;
+    new OrbitsModel(system).step(1 / 60);
+    expect(system.civilTimeMsProperty.value).toBeCloseTo(DEFAULT_CIVIL_TIME_MS + 0.5 * MILLISECONDS_PER_DAY, 0);
   });
 });
 

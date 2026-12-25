@@ -107,7 +107,8 @@
         "locationMap": "Carte de position",
         "locationMapHelp": "Glissez l’épingle sur la carte du monde, ou utilisez les flèches, pour régler la latitude et la longitude."
       },
-      "eventPassed": "Mercure a passé : {{event}}."
+      "eventPassed": "Mercure a passé : {{event}}.",
+      "timeChanged": "{{date}}, temps solaire local. Mercure est à {{angle}} degrés à l’{{direction}} du Soleil."
     },
     "planetarium": {
       "cameraState": "La vue pointe vers l’azimut {{azimuth}}° et l’altitude {{altitude}}°; champ de vision {{fieldOfView}}°.",
@@ -127,7 +128,7 @@
       },
       "screenSummary": {
         "playArea": "Une vue du ciel étoilé depuis la position de l’observateur montre le Soleil, Mercure, l’horizon et leur séparation angulaire.",
-        "controlArea": "La position de l’observateur fixe l’endroit sur Terre d’où le ciel est vu. Les contrôles d’affichage choisissent ce que suit la caméra, le zoom et l’affichage de l’atmosphère et des points cardinaux. Les contrôles du temps règlent la date, avancent par jours solaires ou sidéraux, animent le temps à plusieurs vitesses ou passent entre les élongations maximales.",
+        "controlArea": "La position de l’observateur fixe l’endroit sur Terre d’où le ciel est vu. Les contrôles d’affichage choisissent ce que suit la caméra, le zoom et l’affichage de l’atmosphère et des points cardinaux. Les contrôles du temps règlent la date, avancent par jours solaires ou sidéraux, animent le temps à plusieurs vitesses ou passent entre les élongations maximales. Au-delà d’un jour par seconde, le ciel avance par jours solaires entiers, donc l’heure de la journée ne change pas.",
         "interactionHint": "Glissez le ciel ou choisissez un mode d’affichage, puis changez la date ou lancez le temps pour comparer le mouvement de chaque astre aux étoiles."
       }
     },

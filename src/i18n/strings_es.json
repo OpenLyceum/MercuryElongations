@@ -107,7 +107,8 @@
         "locationMap": "Mapa de ubicación",
         "locationMapHelp": "Arrastre el marcador en el mapa del mundo, o use las flechas, para fijar la latitud y la longitud."
       },
-      "eventPassed": "Mercurio pasó por {{event}}."
+      "eventPassed": "Mercurio pasó por {{event}}.",
+      "timeChanged": "{{date}}, hora solar local. Mercurio está a {{angle}} grados al {{direction}} del Sol."
     },
     "planetarium": {
       "cameraState": "La vista apunta al acimut {{azimuth}}° y la altitud {{altitude}}°; campo de visión {{fieldOfView}}°.",
@@ -126,8 +127,8 @@
         "zoomOut": "Alejar"
       },
       "screenSummary": {
-        "playArea": "Una vista planetaria con estrellas desde la ubicación del observador muestra el Sol, Mercurio, el horizonte y su separación angular.",
-        "controlArea": "La ubicación del observador fija desde dónde se ve el cielo. Los controles de vista eligen qué sigue la cámara, el zoom y si se dibujan la atmósfera y los puntos cardinales. Los controles de tiempo fijan la fecha, avanzan por días solares o siderales, animan el tiempo a varias velocidades o saltan entre elongaciones máximas.",
+        "playArea": "Una vista de planetario con estrellas desde la ubicación del observador muestra el Sol, Mercurio, el horizonte y su separación angular.",
+        "controlArea": "La ubicación del observador fija desde dónde se ve el cielo. Los controles de vista eligen qué sigue la cámara, el zoom y si se dibujan la atmósfera y los puntos cardinales. Los controles de tiempo fijan la fecha, avanzan por días solares o siderales, animan el tiempo a varias velocidades o saltan entre elongaciones máximas. Por encima de un día por segundo, el cielo avanza por días solares enteros, así que la hora del día no cambia.",
         "interactionHint": "Arrastre el cielo o elija un modo de vista y cambie la fecha o reproduzca el tiempo para comparar el movimiento de cada cuerpo con las estrellas."
       }
     },

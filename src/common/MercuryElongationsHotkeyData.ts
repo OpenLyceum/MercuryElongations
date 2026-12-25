@@ -13,8 +13,9 @@ const REPO_NAME = "mercury-elongations";
 const keyboardHelp = StringManager.getInstance().getPlanetariumA11yStrings().keyboardHelp;
 
 const MercuryElongationsHotkeyData = {
+  // On most layouts "+" is Shift with the "=" key, so Shift is allowed but not required.
   ZOOM_IN: new HotkeyData({
-    keys: ["equals", "plus"],
+    keys: ["shift?+equals", "plus"],
     repoName: REPO_NAME,
     keyboardHelpDialogLabelStringProperty: keyboardHelp.zoomInStringProperty,
   }),

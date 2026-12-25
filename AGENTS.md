@@ -20,7 +20,7 @@ Both screens reference one live `MercurySystemModel` constructed in `main.ts`; d
 | Observer location | `src/common/model/LocationPreset.ts`, `src/common/view/ObserverLocationPanel.ts`, `ObserverLocationNode.ts` (world map + draggable pin, ported from Zenith), `EarthShoreData.ts` (generated Natural Earth coastlines — do not edit; exempt from Biome's `noApproximativeNumericConstant`) |
 | Historical date conversion | `src/common/astronomy/dateTime.ts` |
 | Shared controls | `src/common/view/LocalDateTimeControl.ts`, `TimeControlPanel.ts` |
-| Sky renderer | `src/planetarium/view/MercurySkyNode.ts`, `skyAtmosphere.ts` (pure twilight/ground helpers ported from Zenith) |
+| Sky renderer | `src/planetarium/view/MercurySkyNode.ts`, `SkyProjection.ts` (stereographic projection, horizon, drag scaling), `skyAtmosphere.ts` (pure twilight/ground helpers) |
 | Orbit renderer | `src/orbits/view/MercuryOrbitNode.ts`, `OrbitEventsPanel.ts` |
 | Theme/constants | `src/MercuryElongationsColors.ts`, `MercuryElongationsConstants.ts` |
 | Localization | `src/i18n/` |
@@ -32,7 +32,7 @@ Both screens reference one live `MercurySystemModel` constructed in `main.ts`; d
 - Observer: default Berea, Kentucky, 37.5687° N, 84.2963° W; selectable via presets, the world-map pin (drag, or arrow keys when focused), latitude/longitude sliders, or `?lat=&lon=`. Picking a preset writes lat/lon; editing lat/lon off a preset flips the combo to "custom". Changing location keeps the UTC instant fixed (local solar time re-labels), matching Zenith.
 - Local mean solar time is UTC + longitude/15 h at the current observer.
 - Default: 1600-01-01 12:00 Berea local mean solar time, internally about 17:37 UTC, paused.
-- Time rate ladder (`TIME_RATE_DAYS_PER_SECOND`) is symmetric with no zero (1 h/s … 30 d/s each way); ±1 sidereal day is `MILLISECONDS_PER_SIDEREAL_DAY`.
+- Time rate ladder (`TIME_RATE_DAYS_PER_SECOND`) is symmetric with no zero (1 h/s … 30 d/s each way); above 1 d/s the Planetarium steps in whole solar days so the sky never flashes; ±1 sidereal day is `MILLISECONDS_PER_SIDEREAL_DAY`.
 - Events: `SearchMaxElongation` for greatest elongations, `SearchRelativeLongitude(Mercury, 0 | 180)` for inferior / superior conjunction. `MercuryEventTimeline` caches ±150 days around the clock.
 - Dates use a proleptic Gregorian calendar. Do not label the historical clock EST/EDT; standardized zones did not exist in 1600.
 - `astronomy-engine` is isolated in `mercuryEphemeris.ts`. `Elongation(Body.Mercury)` supplies the canonical three-dimensional geocentric elongation and morning/evening classification.

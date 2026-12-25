@@ -31,6 +31,7 @@ import {
   Path,
   Rectangle,
 } from "scenerystack/scenery";
+import { AccessibleDraggableOptions } from "scenerystack/scenery-phet";
 import MercuryElongationsColors from "../../MercuryElongationsColors.js";
 import { LATITUDE_RANGE, LOCATION_STEP_DEGREES, LONGITUDE_RANGE } from "../../MercuryElongationsConstants.js";
 import { EARTH_SHORE_POLYGONS, type EarthShorePoint } from "./EarthShoreData.js";
@@ -255,8 +256,8 @@ export class ObserverLocationNode extends Node {
       combineOptions<NodeOptions>(
         {
           children: [mapRect, overlay],
-          tagName: "div",
-          focusable: true,
+          // Same role as the sky view, so screen readers pass the arrow keys through.
+          ...AccessibleDraggableOptions,
         },
         nodeOptions,
       ),

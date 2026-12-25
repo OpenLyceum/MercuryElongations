@@ -10,7 +10,6 @@ import { MERCURY_ELONGATIONS_CONTROL_OPTIONS_SETTINGS } from "../MercuryElongati
  */
 
 import { Dimension2 } from "scenerystack/dot";
-import { HBox, type Node } from "scenerystack/scenery";
 import { NumberControl } from "scenerystack/scenery-phet";
 import type { CheckboxOptions, HSliderOptions } from "scenerystack/sun";
 import MercuryElongationsColors from "../MercuryElongationsColors.js";
@@ -55,36 +54,6 @@ export const MERCURY_ELONGATIONS_NUMBER_CONTROL_OPTIONS = {
     trackSize: NUMBER_CONTROL_SLIDER_TRACK_SIZE,
     thumbSize: SLIDER_THUMB_SIZE,
     trackFillEnabled: MercuryElongationsColors.textColorProperty,
-  },
-};
-
-export const COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS = {
-  arrowButtonOptions: {
-    ...FLAT_RECTANGULAR_BUTTON_OPTIONS,
-    scale: MERCURY_ELONGATIONS_CONTROL_OPTIONS_SETTINGS.COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS_SCALE,
-  },
-  layoutFunction: (
-    titleNode: Node,
-    numberDisplay: Node,
-    _slider: Node,
-    decrementButton: Node | null,
-    incrementButton: Node | null,
-  ): Node =>
-    new HBox({
-      spacing: MERCURY_ELONGATIONS_CONTROL_OPTIONS_SETTINGS.COMPACT_SPINNER_NUMBER_CONTROL_OPTIONS_SPACING,
-      align: "center",
-      children: [
-        titleNode,
-        ...(decrementButton ? [decrementButton] : []),
-        numberDisplay,
-        ...(incrementButton ? [incrementButton] : []),
-      ],
-    }),
-  sliderOptions: {
-    trackSize: NUMBER_CONTROL_SLIDER_TRACK_SIZE,
-    thumbSize: SLIDER_THUMB_SIZE,
-    visible: false,
-    pickable: false,
   },
 };
 

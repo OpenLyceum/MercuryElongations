@@ -2,13 +2,14 @@
  * OrbitsKeyboardHelpContent.ts
  *
  * Content for the keyboard-help dialog (the "?" button in the navigation bar).
- * The date and time spinners, rate and step buttons are ordinary buttons. Left
- * column: play/pause. Right column: the basic actions, including the
+ * The rate and step buttons are ordinary buttons. Left column: play/pause and
+ * the date and time spinners. Right column: the basic actions, including the
  * Elongation-angle checkbox.
  */
 
 import {
   BasicActionsKeyboardHelpSection,
+  SpinnerControlsKeyboardHelpSection,
   TimeControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
 } from "scenerystack/scenery-phet";
@@ -16,7 +17,10 @@ import {
 export class OrbitsKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
   public constructor() {
     super(
-      [new TimeControlsKeyboardHelpSection()],
+      [
+        new TimeControlsKeyboardHelpSection(),
+        new SpinnerControlsKeyboardHelpSection({ includeSmallerStepsRow: false }),
+      ],
       [new BasicActionsKeyboardHelpSection({ withCheckboxContent: true })],
     );
   }

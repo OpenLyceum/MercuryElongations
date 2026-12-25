@@ -7,11 +7,13 @@ import {
   Horizon,
   MakeTime,
   Observer,
+  Refraction,
   RotateVector,
   Rotation_EQJ_EQD,
   SiderealTime,
   Vector,
 } from "astronomy-engine";
+import { toDegrees, toRadians } from "scenerystack/dot";
 import { OBSERVER_ELEVATION_METERS } from "../../MercuryElongationsConstants.js";
 
 export type ObserverLocation = {
@@ -63,6 +65,38 @@ export const createCatalogToDateTransform = (civilTimeMs: number) => {
       declinationDeg: (Math.atan2(ofDate.z, Math.hypot(ofDate.x, ofDate.y)) * 180) / Math.PI,
     };
   };
+};
+
+/** A unit direction in the observer's horizon frame: x north, y east, z up. */
+type HorizonVector = { x: number; y: number; z: number };
+
+/** Geometric (airless) horizon direction of an equatorial position of date. */
+export const equatorialToHorizonVector = (
+  raHours: number,
+  declinationDeg: number,
+  latitudeDeg: number,
+  siderealTimeHours: number,
+): HorizonVector => {
+  const declination = toRadians(declinationDeg);
+  const latitude = toRadians(latitudeDeg);
+  const hourAngle = toRadians((siderealTimeHours - raHours) * 15);
+  return {
+    x: Math.sin(declination) * Math.cos(latitude) - Math.cos(declination) * Math.sin(latitude) * Math.cos(hourAngle),
+    y: -Math.cos(declination) * Math.sin(hourAngle),
+    z: Math.sin(latitude) * Math.sin(declination) + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle),
+  };
+};
+
+/** Raises a direction by the same normal refraction that the Sun and Mercury get from `Horizon`. */
+export const refractedHorizonVector = (vector: HorizonVector): HorizonVector => {
+  const horizontal = Math.hypot(vector.x, vector.y);
+  if (horizontal === 0) {
+    return vector;
+  }
+  const altitudeDeg = toDegrees(Math.atan2(vector.z, horizontal));
+  const apparentAltitude = toRadians(altitudeDeg + Refraction("normal", altitudeDeg));
+  const scale = Math.cos(apparentAltitude) / horizontal;
+  return { x: vector.x * scale, y: vector.y * scale, z: Math.sin(apparentAltitude) };
 };
 
 /** Angular separation of two apparent horizon directions, including topocentric effects and refraction. */

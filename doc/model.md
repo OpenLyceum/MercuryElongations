@@ -28,7 +28,8 @@ cos θ = sin h₁ sin h₂ + cos h₁ cos h₂ cos(A₁ − A₂).
 The Sun and Mercury use topocentric equatorial positions of date with aberration
 and normal atmospheric refraction. Switching the atmosphere artwork off still
 leaves refraction in those directions. Catalog stars rotate from J2000 to the true
-equator of date and then into the local sky using local sidereal time.
+equator of date and then into the local sky using local sidereal time, and are raised
+by the same refraction, so Mercury keeps its place among them near the horizon.
 
 ## Historical clock
 
@@ -43,6 +44,9 @@ At Berea (37.5687° N, 84.2963° W) the offset is about −5 h 37 min. The openi
 
 Playback starts paused at a selected rate of one day per second. The available
 rates in either direction are 1 or 6 hours and 1, 3, 10 or 30 days per second.
+Above 1 day per second, Planetarium advances in whole solar days. The time of day
+stays fixed, so the sky does not flash between day and night and Mercury's motion
+from day to day is easier to follow. Orbits always advances smoothly.
 The solar-day step advances 86,400 seconds. The sidereal step divides that by
 1.00273790935, bringing the stars back to nearly the same directions.
 
@@ -52,8 +56,10 @@ A greatest eastern elongation (evening) is followed by inferior conjunction,
 greatest western elongation (morning) and superior conjunction. Conjunctions
 use Mercury's heliocentric longitude relative to Earth (0° and 180° respectively).
 Mercury can lie above or below the ecliptic, so the geocentric separation at
-conjunction can be nonzero. The event name remains visible around each event
-for longer intervals of simulated time at high playback speeds.
+conjunction can be nonzero. An event is named as happening "now" within 1.5 days of
+it. During playback the name stays for another half second of real time, so it can be
+read at high speeds. The jump buttons are disabled when no greatest elongation is left
+within the supported dates.
 
 ## Simplifications and assumptions
 
@@ -66,6 +72,7 @@ for longer intervals of simulated time at high playback speeds.
 
 - [Astronomy Engine](https://github.com/cosinekitty/astronomy) (locked to 2.1.19)
   computes positions and events for the chosen date.
-- The bundled NAAP skyMap028 catalog shared with Zenith contains 4,103 stars
-  through magnitude 5.8. The location map uses Natural Earth 1:110 million
+- The bundled NAAP skyMap028 catalog shared with Zenith contains 4,092 stars
+  through magnitude 5.8. Eleven variable stars that the source lists at peak brightness,
+  including T Coronae Borealis, are left out. The location map uses Natural Earth 1:110 million
   land polygons from RotatingSky. See [data maintenance](implementation-notes.md#data-maintenance).
