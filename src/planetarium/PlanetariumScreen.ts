@@ -16,6 +16,7 @@ import type { Tandem } from "scenerystack/tandem";
 import { createPlanetariumIcon } from "../common/MercuryElongationsScreenIcons.js";
 import type { MercurySystemModel } from "../common/model/MercurySystemModel.js";
 import MercuryElongationsColors from "../MercuryElongationsColors.js";
+import type { MercuryElongationsPreferencesModel } from "../preferences/MercuryElongationsPreferencesModel.js";
 import { PlanetariumModel } from "./model/PlanetariumModel.js";
 import { PlanetariumKeyboardHelpContent } from "./view/PlanetariumKeyboardHelpContent.js";
 import { PlanetariumScreenView } from "./view/PlanetariumScreenView.js";
@@ -24,13 +25,17 @@ import { PlanetariumScreenView } from "./view/PlanetariumScreenView.js";
 type PlanetariumScreenOptions = ScreenOptions & { tandem: Tandem };
 
 export class PlanetariumScreen extends Screen<PlanetariumModel, PlanetariumScreenView> {
-  public constructor(system: MercurySystemModel, options: PlanetariumScreenOptions) {
+  public constructor(
+    system: MercurySystemModel,
+    preferences: MercuryElongationsPreferencesModel,
+    options: PlanetariumScreenOptions,
+  ) {
     super(
       // Model factory — called once when the screen is first shown
       () => new PlanetariumModel(system),
       // View factory — receives the model instance
       (model) =>
-        new PlanetariumScreenView(model, {
+        new PlanetariumScreenView(model, preferences.starMagnitudeLimitProperty, {
           tandem: options.tandem.createTandem("view"),
         }),
       optionize<PlanetariumScreenOptions, EmptySelfOptions, ScreenOptions>()(

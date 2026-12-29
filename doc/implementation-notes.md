@@ -14,6 +14,11 @@ reset. Use a UTC timestamp with Z for reproducible `Date.parse` input.
 The latitude and longitude bounds are ±90° and ±180° respectively. Overriding
 longitude alone preserves the original opening UTC instant.
 
+`starMagnitudeLimit` (1 to 5.8, default 5.4) is the magnitude of the faintest star drawn.
+It is a preference (Preferences → Simulation), because the play area has no control for
+it: it applies at once and Reset All leaves it alone. Star sizes do not depend on it, and
+the Sun and Mercury are always drawn.
+
 ## Key design decisions
 
 - `snapshotProperty` depends on both location and time. The preset guard prevents

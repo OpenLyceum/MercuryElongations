@@ -144,6 +144,8 @@
     }
   },
   "preferences": {
-    "title": "Simulación"
+    "title": "Simulación",
+    "starMagnitudeLimit": "Estrella más débil visible (magnitud)",
+    "starMagnitudeLimitDescription": "Los valores más bajos imitan la contaminación lumínica: cerca de 3 para el cielo de una ciudad iluminada y cerca de 5 para el campo. Mercurio siempre se muestra."
   }
 }

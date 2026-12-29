@@ -144,6 +144,8 @@
     }
   },
   "preferences": {
-    "title": "Simulation"
+    "title": "Simulation",
+    "starMagnitudeLimit": "Étoile la plus faible affichée (magnitude)",
+    "starMagnitudeLimitDescription": "Les valeurs plus basses imitent la pollution lumineuse : environ 3 pour le ciel d’une ville éclairée, environ 5 pour la campagne. La planète Mercure est toujours affichée."
   }
 }

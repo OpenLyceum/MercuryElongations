@@ -37,7 +37,8 @@ import { createCameraStateProperty } from "./cameraState.js";
 import { dot, horizontalVector, normalize, type Point, SkyProjection, type Vec3 } from "./SkyProjection.js";
 import { groundShape, starVisibilityFromSolarAltitude, twilightSkyColors } from "./skyAtmosphere.js";
 
-const STAR_MAGNITUDE_LIMIT: number = MERCURY_SKY_NODE_SETTINGS.STAR_MAGNITUDE_LIMIT;
+/** The magnitude drawn smallest. Star sizes do not depend on how many stars are shown. */
+const SMALLEST_STAR_MAGNITUDE: number = MERCURY_SKY_NODE_SETTINGS.STAR_MAGNITUDE_LIMIT;
 /** Zoom factor per wheel notch. */
 const WHEEL_ZOOM_FACTOR: number = MERCURY_SKY_NODE_SETTINGS.WHEEL_ZOOM_FACTOR;
 
@@ -69,7 +70,7 @@ const moveBody = (node: Node, point: Point | null): void => {
 };
 
 const starRadius = (magnitude: number): number => {
-  const fraction = Math.max(0, Math.min(1, (magnitude + 1.5) / (STAR_MAGNITUDE_LIMIT + 1.5)));
+  const fraction = Math.max(0, Math.min(1, (magnitude + 1.5) / (SMALLEST_STAR_MAGNITUDE + 1.5)));
   return 2.3 - 1.7 * fraction;
 };
 
@@ -78,12 +79,14 @@ export class MercurySkyNode extends Node {
    * @param model
    * @param width - view width (px)
    * @param height - view height (px)
+   * @param starMagnitudeLimitProperty - magnitude of the faintest star drawn (a preference)
    * @param screenVisibleProperty - whether the screen is showing; the sky is not redrawn while it is hidden
    */
   public constructor(
     model: PlanetariumModel,
     width: number,
     height: number,
+    starMagnitudeLimitProperty: TReadOnlyProperty<number>,
     screenVisibleProperty: TReadOnlyProperty<boolean>,
   ) {
     super({ clipArea: Shape.rect(0, 0, width, height) });
@@ -283,7 +286,7 @@ export class MercurySkyNode extends Node {
 
       for (let index = 0; index < BRIGHT_STAR_COUNT; index++) {
         const magnitude = BRIGHT_STAR_MAG[index];
-        if (magnitude === undefined || magnitude > STAR_MAGNITUDE_LIMIT) {
+        if (magnitude === undefined || magnitude > starMagnitudeLimitProperty.value) {
           break;
         }
         const raHours = BRIGHT_STAR_RA_HOURS[index];
@@ -346,6 +349,7 @@ export class MercurySkyNode extends Node {
     Multilink.multilinkAny(
       [
         screenVisibleProperty,
+        starMagnitudeLimitProperty,
         system.snapshotProperty,
         model.skyViewModeProperty,
         model.fixedLookAzimuthDegProperty,

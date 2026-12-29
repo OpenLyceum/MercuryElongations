@@ -24,13 +24,13 @@ import { describeHeadlessSoak } from "../helpers/headlessSoak.js";
 function buildSim() {
   const stringManager = StringManager.getInstance();
 
-  // Simulation-specific preferences (wire query-parameter defaults when any are added).
+  // Simulation-specific preferences (initial values from the query parameters).
   const simPreferences = new MercuryElongationsPreferencesModel(Tandem.ROOT.createTandem("preferences"));
 
   const system = new MercurySystemModel();
 
   const screens = [
-    new PlanetariumScreen(system, {
+    new PlanetariumScreen(system, simPreferences, {
       // The screen name Property updates automatically when the locale changes
       name: stringManager.getScreenNames().planetariumStringProperty,
       tandem: Tandem.ROOT.createTandem("planetariumScreen"),

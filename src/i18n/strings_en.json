@@ -144,6 +144,8 @@
     }
   },
   "preferences": {
-    "title": "Simulation"
+    "title": "Simulation",
+    "starMagnitudeLimit": "Faintest star shown (magnitude)",
+    "starMagnitudeLimitDescription": "Lower values imitate light pollution: about 3 for a bright city sky, about 5 for the countryside. Mercury is always shown."
   }
 }

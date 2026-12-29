@@ -23,6 +23,8 @@ import {
   DEFAULT_CIVIL_TIME_MS,
   LATITUDE_RANGE,
   LONGITUDE_RANGE,
+  MERCURY_SKY_NODE_SETTINGS,
+  STAR_MAGNITUDE_LIMIT_RANGE,
 } from "../MercuryElongationsConstants.js";
 import MercuryElongationsNamespace from "../MercuryElongationsNamespace.js";
 
@@ -55,10 +57,25 @@ const mercuryElongationsQueryParameters = QueryStringMachine.getAll({
     isValidValue: (value: number) => LONGITUDE_RANGE.contains(value),
     public: true,
   },
+  /**
+   * Magnitude of the faintest star drawn on the Planetarium screen. The default
+   * shows a fairly dark sky. A lower value imitates light pollution (about 3 for
+   * a bright city), which shows why Mercury, at its brightest, survives a city sky that
+   * hides most stars. Mercury itself is always drawn. Also in Preferences →
+   * Simulation, since the play area has no control for it.
+   */
+  starMagnitudeLimit: {
+    type: "number",
+    defaultValue: MERCURY_SKY_NODE_SETTINGS.STAR_MAGNITUDE_LIMIT,
+    isValidValue: (value: number) => STAR_MAGNITUDE_LIMIT_RANGE.contains(value),
+    public: true,
+  },
 });
 
 export const resolveInitialLatitudeDeg = (): number => mercuryElongationsQueryParameters.lat;
 export const resolveInitialLongitudeDeg = (): number => mercuryElongationsQueryParameters.lon;
+
+export const resolveInitialStarMagnitudeLimit = (): number => mercuryElongationsQueryParameters.starMagnitudeLimit;
 
 export const resolveInitialCivilTimeMs = (): number =>
   parseDateQueryParameter(mercuryElongationsQueryParameters.date) ?? DEFAULT_CIVIL_TIME_MS;

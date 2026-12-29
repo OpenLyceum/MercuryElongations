@@ -1,3 +1,4 @@
+import type { TReadOnlyProperty } from "scenerystack/axon";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { Rectangle } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
@@ -22,7 +23,11 @@ export type PlanetariumScreenViewOptions = ScreenViewOptions;
 export class PlanetariumScreenView extends ScreenView {
   private readonly resetView: () => void;
 
-  public constructor(model: PlanetariumModel, providedOptions?: PlanetariumScreenViewOptions) {
+  public constructor(
+    model: PlanetariumModel,
+    starMagnitudeLimitProperty: TReadOnlyProperty<number>,
+    providedOptions?: PlanetariumScreenViewOptions,
+  ) {
     const options = optionize<PlanetariumScreenViewOptions, EmptySelfOptions, ScreenViewOptions>()(
       { screenSummaryContent: new PlanetariumScreenSummaryContent(model) },
       providedOptions,
@@ -35,7 +40,13 @@ export class PlanetariumScreenView extends ScreenView {
       }),
     );
 
-    const sky = new MercurySkyNode(model, PLANETARIUM_WIDTH, PLANETARIUM_HEIGHT, this.visibleProperty);
+    const sky = new MercurySkyNode(
+      model,
+      PLANETARIUM_WIDTH,
+      PLANETARIUM_HEIGHT,
+      starMagnitudeLimitProperty,
+      this.visibleProperty,
+    );
     sky.left = SCREEN_VIEW_MARGIN;
     sky.top = SCREEN_VIEW_MARGIN;
     this.addChild(sky);

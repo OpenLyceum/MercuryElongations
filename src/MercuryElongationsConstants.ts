@@ -16,6 +16,10 @@ export const OBSERVER_ELEVATION_METERS = 0;
 /** Allowed observer latitude / longitude (degrees, +N / +E). */
 export const LATITUDE_RANGE = new Range(-90, 90);
 export const LONGITUDE_RANGE = new Range(-180, 180);
+
+/** Faintest star magnitude that can be chosen; the catalog stops at 5.8. */
+export const STAR_MAGNITUDE_LIMIT_RANGE = new Range(1, 5.8);
+export const STAR_MAGNITUDE_LIMIT_STEP = 0.1;
 /** Arrow-key nudge (degrees) for the observer pin on the location map. */
 export const LOCATION_STEP_DEGREES = 5;
 
@@ -384,7 +388,7 @@ export const MERCURY_SKY_NODE_SETTINGS = {
   MERCURY_NODE_ITEM_3_CENTER_X: 3, // px
   MERCURY_NODE_ITEM_3_CENTER_Y: -2.8, // px
 
-  /** Faintest star magnitude drawn in the sky (dimensionless magnitude). */
+  /** Faintest star magnitude drawn by default, and the one drawn smallest (dimensionless magnitude). */
   STAR_MAGNITUDE_LIMIT: 5.4,
   /** Zoom factor per wheel notch. */
   WHEEL_ZOOM_FACTOR: 1.1,
@@ -502,6 +506,20 @@ export const SKY_ATMOSPHERE_SETTINGS = {
 
 /** Settings for preferences/MercuryElongationsPreferencesNode.ts. */
 export const MERCURY_ELONGATIONS_PREFERENCES_NODE_SETTINGS = {
+  /** Control label font size (px). */
+  LABEL_FONT_SIZE: 14,
+  /** Font size (px) and line width (px) of the sentence that explains the control. */
+  DESCRIPTION_FONT_SIZE: 12,
+  DESCRIPTION_LINE_WRAP: 440,
+  /** NumberControl layout: widest title (px), arrow-button scale and padding beside the slider (px). */
+  TITLE_MAX_WIDTH: 280,
+  ARROW_BUTTON_SCALE: 0.75,
+  SLIDER_PADDING: 5,
+  /** Arrow-key and Page-key steps of the star-magnitude slider (magnitudes). */
+  KEYBOARD_STEP: 0.5,
+  PAGE_KEYBOARD_STEP: 1,
+  /** Extra space above the explanation (px). */
+  DESCRIPTION_TOP_MARGIN: 8,
   /** Header font size (px). */
   HEADER_FONT_SIZE: 18,
   /** Constructor spacing (px). */
